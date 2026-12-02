@@ -5,6 +5,10 @@ spring:
     password:
   flyway:
     enabled: true
+management:
+  health:
+    mongo:
+      enabled: false
 lifelink:
   seed:
     enabled: false
