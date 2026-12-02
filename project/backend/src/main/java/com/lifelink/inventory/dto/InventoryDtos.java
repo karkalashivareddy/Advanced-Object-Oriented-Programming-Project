@@ -32,7 +32,7 @@ public final class InventoryDtos {
             return new View(unit.getId(), unit.getPublicId(), unit.getUnitNumber(), unit.getBloodGroup(),
                     unit.getComponentType(), unit.getStatus(), unit.isReleased(), unit.getCollectedAt(),
                     unit.getExpiresAt(), unit.getStorageLocation(), unit.getOrganization().getId(),
-                    unit.getDonation() == null ? null : unit.getDonation().getId(), unit.getVersion());
+                    unit.getDonationId(), unit.getVersion());
         }
     }
 

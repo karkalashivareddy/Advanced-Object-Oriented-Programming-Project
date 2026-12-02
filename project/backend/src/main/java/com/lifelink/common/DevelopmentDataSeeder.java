@@ -1,5 +1,12 @@
 package com.lifelink.common;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lifelink.audit.AuditService;
+import com.lifelink.dispatch.Dispatch;
+import com.lifelink.dispatch.DispatchRepository;
+import com.lifelink.donor.Appointment;
+import com.lifelink.donor.AppointmentRepository;
 import com.lifelink.donor.Donation;
 import com.lifelink.donor.DonorProfile;
 import com.lifelink.donor.DonorProfileRepository;
@@ -19,10 +26,19 @@ import com.lifelink.identity.User;
 import com.lifelink.identity.UserRepository;
 import com.lifelink.inventory.BloodUnit;
 import com.lifelink.inventory.BloodUnitRepository;
+import com.lifelink.inventory.InventoryMovement;
+import com.lifelink.inventory.InventoryMovementRepository;
+import com.lifelink.inventory.StorageLocation;
+import com.lifelink.inventory.StorageLocationRepository;
 import com.lifelink.notification.Notification;
 import com.lifelink.notification.NotificationRepository;
+import com.lifelink.notification.NotificationService;
+import com.lifelink.notification.OutboxEvent;
+import com.lifelink.notification.OutboxEventRepository;
 import com.lifelink.organization.Organization;
 import com.lifelink.organization.OrganizationRepository;
+import com.lifelink.reservation.Reservation;
+import com.lifelink.reservation.ReservationRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -39,7 +55,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
-@Profile({"dev", "default", "postgres", "postgres-it"})
+@Profile({"dev", "default", "postgres", "postgres-it", "mongodb"})
 @ConditionalOnProperty(prefix = "lifelink.seed", name = "enabled", havingValue = "true")
 public class DevelopmentDataSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(DevelopmentDataSeeder.class);
@@ -55,6 +71,14 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
     private final EmergencyRequestRepository requestRepository;
     private final RequestEventRepository eventRepository;
     private final NotificationRepository notificationRepository;
+    private final OutboxEventRepository outboxEventRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final StorageLocationRepository storageLocationRepository;
+    private final ReservationRepository reservationRepository;
+    private final DispatchRepository dispatchRepository;
+    private final InventoryMovementRepository movementRepository;
+    private final AuditService auditService;
+    private final ObjectMapper objectMapper;
     private final PasswordEncoder passwordEncoder;
 
     public DevelopmentDataSeeder(OrganizationRepository organizationRepository,
@@ -68,6 +92,14 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
                                  EmergencyRequestRepository requestRepository,
                                  RequestEventRepository eventRepository,
                                  NotificationRepository notificationRepository,
+                                 AppointmentRepository appointmentRepository,
+                                 StorageLocationRepository storageLocationRepository,
+                                 ReservationRepository reservationRepository,
+                                 DispatchRepository dispatchRepository,
+                                 InventoryMovementRepository movementRepository,
+                                 AuditService auditService,
+                                 OutboxEventRepository outboxEventRepository,
+                                 ObjectMapper objectMapper,
                                  PasswordEncoder passwordEncoder) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
@@ -80,6 +112,14 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
         this.requestRepository = requestRepository;
         this.eventRepository = eventRepository;
         this.notificationRepository = notificationRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.appointmentRepository = appointmentRepository;
+        this.storageLocationRepository = storageLocationRepository;
+        this.reservationRepository = reservationRepository;
+        this.dispatchRepository = dispatchRepository;
+        this.movementRepository = movementRepository;
+        this.auditService = auditService;
+        this.objectMapper = objectMapper;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -87,17 +127,20 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
     @Transactional
     public void run(ApplicationArguments args) {
         if (userRepository.existsByEmail("admin@lifelink.local")) {
-            log.info("Development seed data already present; skipping");
+            seedMissingOperationalData();
+            log.info("Development seed data already present; missing operational demo records were reconciled");
             return;
         }
         Organization bank = organizationRepository.save(new Organization(
                 "Central Blood Bank", Organization.Type.BLOOD_BANK, "BB-HYD-001",
                 "Hyderabad", "Telangana", "bank@lifelink.local", "+914012345678", "Hyderabad metropolitan area"));
         bank.verify();
+        organizationRepository.save(bank);
         Organization hospital = organizationRepository.save(new Organization(
                 "LifeCare General Hospital", Organization.Type.HOSPITAL, "HOS-HYD-001",
                 "Hyderabad", "Telangana", "hospital@lifelink.local", "+914012345679", "Hyderabad metropolitan area"));
         hospital.verify();
+        organizationRepository.save(hospital);
 
         User admin = user("admin@lifelink.local", "Admin@123!", "Platform Administrator", Set.of(Role.PLATFORM_ADMIN));
         User bankAdmin = user("bank@lifelink.local", "Bank@123!", "Blood Bank Administrator",
@@ -148,6 +191,7 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
                 Instant.now().minus(2, ChronoUnit.DAYS), "Demo donation"));
         donation.screen(true);
         donation.approve();
+        donationRepository.save(donation);
         screeningRepository.save(new ScreeningRecord(donation, true, "Demo screening passed", bankAdmin));
 
         Instant collected = Instant.now().minus(2, ChronoUnit.DAYS);
@@ -169,6 +213,12 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
             unit.release(Instant.now());
             unitRepository.save(unit);
         }
+        BloodUnit dedicatedDispatchUnit = new BloodUnit("LL-WB-1006",
+                com.lifelink.common.BloodGroup.O_POSITIVE,
+                com.lifelink.common.ComponentType.WHOLE_BLOOD,
+                collected, collected.plus(35, ChronoUnit.DAYS), "COLD-ROOM-A", bank, null);
+        dedicatedDispatchUnit.release(Instant.now());
+        unitRepository.save(dedicatedDispatchUnit);
 
         EmergencyRequest request = new EmergencyRequest("LL-ER-DEMO-0001", hospital, "PATIENT-REF-001",
                 com.lifelink.common.BloodGroup.O_POSITIVE, com.lifelink.common.ComponentType.WHOLE_BLOOD,
@@ -181,11 +231,152 @@ public class DevelopmentDataSeeder implements ApplicationRunner {
         eventRepository.save(new RequestEvent(request, "VERIFIED", "Verified by blood bank", bankAdmin.getId()));
         eventRepository.save(new RequestEvent(request, "APPROVED", "Approved for allocation review", bankAdmin.getId()));
 
+        seedMissingOperationalData();
+
         notificationRepository.save(new Notification(bankAdmin, "Seed data ready",
                 "Development demo data has been loaded", "SYSTEM", Notification.Channel.IN_APP));
         notificationRepository.save(new Notification(hospitalAdmin, "Request ready",
                 "LL-ER-DEMO-0001 is awaiting allocation review", "REQUEST_CREATED", Notification.Channel.IN_APP));
-        log.info("Development demo data created: 2 organizations, 22 users, 17 donors, 9 blood units, 1 request");
+        notificationRepository.save(new Notification(hospitalAdmin, "Delivery completed",
+                "Synthetic request LL-ER-DEMO-0002 has been delivered", "DELIVERY_CONFIRMED",
+                Notification.Channel.IN_APP));
+        log.info("Development demo data created: 2 organizations, 22 users, 17 donors, 10 blood units, "
+                + "2 requests, 1 appointment, 1 reservation, 1 dispatch");
+    }
+
+    private void seedMissingOperationalData() {
+        Organization bank = organizationRepository.findByRegistrationCode("BB-HYD-001")
+                .orElseThrow(() -> new IllegalStateException("Synthetic blood bank seed is missing"));
+        Organization hospital = organizationRepository.findByRegistrationCode("HOS-HYD-001")
+                .orElseThrow(() -> new IllegalStateException("Synthetic hospital seed is missing"));
+        User donorUser = userRepository.findByEmail("donor@lifelink.local")
+                .orElseThrow(() -> new IllegalStateException("Synthetic donor user is missing"));
+        User bankAdmin = userRepository.findByEmail("bank@lifelink.local")
+                .orElseThrow(() -> new IllegalStateException("Synthetic blood bank administrator is missing"));
+        User hospitalAdmin = userRepository.findByEmail("hospital@lifelink.local")
+                .orElseThrow(() -> new IllegalStateException("Synthetic hospital administrator is missing"));
+        DonorProfile donor = donorRepository.findByUserId(donorUser.getId())
+                .orElseThrow(() -> new IllegalStateException("Synthetic donor profile is missing"));
+
+        List<StorageLocation> locations = storageLocationRepository.findByOrganizationId(bank.getId());
+        if (locations.stream().noneMatch(location -> location.getCode().equals("COLD-ROOM-A"))) {
+            storageLocationRepository.save(new StorageLocation(bank, "COLD-ROOM-A",
+                    "Primary blood component refrigerator"));
+        }
+        if (locations.stream().noneMatch(location -> location.getCode().equals("COLD-ROOM-B"))) {
+            storageLocationRepository.save(new StorageLocation(bank, "COLD-ROOM-B",
+                    "Secondary blood component refrigerator"));
+        }
+        if (!appointmentRepository.existsByDonorIdAndOrganizationId(donor.getId(), bank.getId())) {
+            Appointment appointment = new Appointment(donor, bank, Instant.now().plus(2, ChronoUnit.DAYS),
+                    "Synthetic appointment for demo workflow");
+            appointment.confirm();
+            appointmentRepository.save(appointment);
+        }
+        List<BloodUnit> units = unitRepository.findAll();
+        if (units.stream().noneMatch(unit -> unit.getUnitNumber().equals("LL-WB-1006"))) {
+            Instant collected = Instant.now().minus(2, ChronoUnit.DAYS);
+            BloodUnit dedicatedDispatchUnit = new BloodUnit("LL-WB-1006",
+                    com.lifelink.common.BloodGroup.O_POSITIVE,
+                    com.lifelink.common.ComponentType.WHOLE_BLOOD, collected,
+                    collected.plus(35, ChronoUnit.DAYS), "COLD-ROOM-A", bank, null);
+            dedicatedDispatchUnit.release(Instant.now());
+            unitRepository.save(dedicatedDispatchUnit);
+        }
+        ensureDeliveryOutboxNotification(hospitalAdmin);
+        if (dispatchRepository.findByIdempotencyKey("seed-dispatch-demo-0001").isPresent()) {
+            return;
+        }
+
+        EmergencyRequest deliveredRequest = requestRepository.findAll().stream()
+                .filter(candidate -> candidate.getRequestNumber().equals("LL-ER-DEMO-0002"))
+                .findFirst().orElseGet(() -> {
+                    EmergencyRequest created = new EmergencyRequest("LL-ER-DEMO-0002", hospital,
+                            "PATIENT-REF-002", com.lifelink.common.BloodGroup.O_POSITIVE,
+                            com.lifelink.common.ComponentType.WHOLE_BLOOD, 1,
+                            EmergencyRequest.Priority.CRITICAL, Instant.now().plus(6, ChronoUnit.HOURS),
+                            "Synthetic emergency request with a completed delivery", hospitalAdmin.getId());
+                    created.verify(bankAdmin.getId());
+                    created.approve(bankAdmin.getId());
+                    created.markAllocating();
+                    requestRepository.save(created);
+                    eventRepository.save(new RequestEvent(created, "CREATED", "Seeded synthetic demo request",
+                            hospitalAdmin.getId()));
+                    eventRepository.save(new RequestEvent(created, "APPROVED", "Approved for allocation",
+                            bankAdmin.getId()));
+                    return created;
+                });
+        BloodUnit dispatchUnit = unitRepository.findAll().stream()
+                .filter(unit -> unit.getUnitNumber().equals("LL-WB-1006")
+                        && unit.getStatus() == BloodUnit.Status.AVAILABLE
+                        && unit.getOrganization().getId().equals(bank.getId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No synthetic available unit for demo delivery"));
+
+        Reservation reservation = new Reservation(dispatchUnit, deliveredRequest, hospital,
+                Instant.now().plus(30, ChronoUnit.MINUTES), "seed-reservation-demo-0001");
+        reservationRepository.save(reservation);
+        Instant reservedAt = Instant.now();
+        if (!unitRepository.reserveIfAvailable(dispatchUnit, reservation.getId(), reservedAt)) {
+            throw new IllegalStateException("Could not reserve the synthetic demo blood unit");
+        }
+        reservationRepository.markActiveUnit(reservation.getId());
+        movementRepository.save(new InventoryMovement(dispatchUnit, BloodUnit.Status.AVAILABLE.name(),
+                BloodUnit.Status.RESERVED.name(), "Synthetic demo request reservation", null));
+        eventRepository.save(new RequestEvent(deliveredRequest, "RESERVED", "Synthetic unit reserved",
+                hospitalAdmin.getId()));
+
+        reservationRepository.clearActiveUnit(reservation);
+        reservation.confirm(Instant.now());
+        reservationRepository.save(reservation);
+        Dispatch dispatch = new Dispatch(reservation, deliveredRequest, bank, "Synthetic courier",
+                "seed-dispatch-demo-0001");
+        dispatchRepository.save(dispatch);
+        dispatchUnit.dispatch();
+        dispatchUnit.clearReservation();
+        unitRepository.save(dispatchUnit);
+        movementRepository.save(new InventoryMovement(dispatchUnit, BloodUnit.Status.RESERVED.name(),
+                BloodUnit.Status.DISPATCHED.name(), "Synthetic demo dispatch", null));
+        deliveredRequest.markReserved();
+        deliveredRequest.markInTransit();
+        dispatch.depart();
+        dispatchRepository.save(dispatch);
+        requestRepository.save(deliveredRequest);
+        eventRepository.save(new RequestEvent(deliveredRequest, "DISPATCHED", "Synthetic delivery in transit",
+                bankAdmin.getId()));
+        dispatch.deliver("Synthetic recipient");
+        dispatchRepository.save(dispatch);
+        String dispatchedStatus = dispatchUnit.getStatus().name();
+        dispatchUnit.deliver();
+        unitRepository.save(dispatchUnit);
+        movementRepository.save(new InventoryMovement(dispatchUnit, dispatchedStatus,
+                BloodUnit.Status.DELIVERED.name(), "Synthetic demo delivery confirmed", null));
+        deliveredRequest.fulfil();
+        requestRepository.save(deliveredRequest);
+        eventRepository.save(new RequestEvent(deliveredRequest, "FULFILLED", "Synthetic delivery completed",
+                hospitalAdmin.getId()));
+        auditService.record("DEMO_DELIVERY", "REQUEST", deliveredRequest.getRequestNumber(),
+                hospital.getId(), "SUCCESS", java.util.Map.of("synthetic", "true"));
+    }
+
+    private void ensureDeliveryOutboxNotification(User recipient) {
+        String eventId = "seed-delivery-notification-v1";
+        if (outboxEventRepository.findByEventId(eventId).isPresent()) {
+            return;
+        }
+        String title = "Synthetic delivery event";
+        String body = "The demo request delivery was recorded in the MongoDB outbox.";
+        String type = "DEMO_DELIVERY";
+        Notification notification = notificationRepository.save(new Notification(recipient, title, body, type,
+                Notification.Channel.IN_APP));
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(new NotificationService.NotificationPayload(
+                    recipient.getId(), notification.getPublicId(), title, body, type));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not serialize synthetic notification outbox event", ex);
+        }
+        outboxEventRepository.save(new OutboxEvent(eventId, "notification.created", payload));
     }
 
     private User user(String email, String password, String fullName, Set<Role> roles) {

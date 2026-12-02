@@ -45,4 +45,14 @@ public class StorageLocation extends BaseEntity {
     public String getCode() { return code; }
     public String getName() { return name; }
     public boolean isActive() { return active; }
+
+    void restoreMongoState(Organization organization, String code, String name, boolean active,
+                           Long id, String publicId, java.time.Instant createdAt,
+                           java.time.Instant updatedAt, long version) {
+        this.organization = organization;
+        this.code = code;
+        this.name = name;
+        this.active = active;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

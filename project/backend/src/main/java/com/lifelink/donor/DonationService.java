@@ -127,6 +127,7 @@ public class DonationService {
         ScreeningRecord screening = new ScreeningRecord(donation, request.passed(), request.notes(), actor);
         donation.screen(request.passed());
         screeningRepository.save(screening);
+        repository.save(donation);
         auditService.record("DONATION_SCREEN", "DONATION", donation.getPublicId(),
                 donation.getOrganization().getId(), "SUCCESS", Map.of("passed", String.valueOf(request.passed())));
         return View.of(donation);
@@ -142,6 +143,7 @@ public class DonationService {
             throw new BusinessRuleViolationException("Donation cannot be approved without a passing screening");
         }
         donation.approve();
+        repository.save(donation);
         List<InventoryDtos.View> units = inventoryService.createFromDonation(donation, request.components());
         auditService.record("DONATION_APPROVE", "DONATION", donation.getPublicId(),
                 donation.getOrganization().getId(), "SUCCESS", Map.of("unitCount", String.valueOf(units.size())));
@@ -157,6 +159,7 @@ public class DonationService {
         tenantAccess.requireOrganizationAndPermission(donation.getOrganization().getId(),
                 Permission.DONATION_APPROVE);
         donation.reject();
+        repository.save(donation);
         auditService.record("DONATION_REJECT", "DONATION", donation.getPublicId(),
                 donation.getOrganization().getId(), "SUCCESS", Map.of("reason", request.reason()));
         return View.of(donation);

@@ -111,6 +111,7 @@ public class EmergencyRequestService {
                 Permission.REQUEST_APPROVE);
         Long actor = tenantAccess.currentUser().userId();
         request.verify(actor);
+        repository.save(request);
         recordEvent(request, "VERIFIED", "Request verified by authorized staff");
         auditService.record("REQUEST_VERIFY", "EMERGENCY_REQUEST", request.getPublicId(),
                 request.getRequestingOrganization().getId(), "SUCCESS", Map.of());
@@ -123,6 +124,7 @@ public class EmergencyRequestService {
         tenantAccess.requireOrganizationAndPermission(request.getRequestingOrganization().getId(),
                 Permission.REQUEST_APPROVE);
         request.approve(tenantAccess.currentUser().userId());
+        repository.save(request);
         recordEvent(request, "APPROVED", "Request approved for allocation review");
         auditService.record("REQUEST_APPROVE", "EMERGENCY_REQUEST", request.getPublicId(),
                 request.getRequestingOrganization().getId(), "SUCCESS", Map.of());
@@ -136,6 +138,7 @@ public class EmergencyRequestService {
         tenantAccess.requireOrganizationAndPermission(entity.getRequestingOrganization().getId(),
                 Permission.REQUEST_APPROVE);
         entity.reject();
+        repository.save(entity);
         recordEvent(entity, "REJECTED", request.reason());
         auditService.record("REQUEST_REJECT", "EMERGENCY_REQUEST", entity.getPublicId(),
                 entity.getRequestingOrganization().getId(), "SUCCESS", Map.of("reason", request.reason()));
@@ -158,6 +161,7 @@ public class EmergencyRequestService {
                     "Missing permission to cancel this request");
         }
         entity.cancel();
+        repository.save(entity);
         reservationService.cancelForRequest(entity.getId());
         recordEvent(entity, "CANCELLED", request.reason());
         auditService.record("REQUEST_CANCEL", "EMERGENCY_REQUEST", entity.getPublicId(),
@@ -174,6 +178,7 @@ public class EmergencyRequestService {
         tenantAccess.requireOrganizationAndPermission(entity.getRequestingOrganization().getId(),
                 Permission.REQUEST_APPROVE);
         entity.changePriority(request.priority(), true);
+        repository.save(entity);
         recordEvent(entity, "PRIORITY_CHANGE", "Priority set to " + request.priority());
         auditService.record("REQUEST_PRIORITY", "EMERGENCY_REQUEST", entity.getPublicId(),
                 entity.getRequestingOrganization().getId(), "SUCCESS", Map.of("priority", request.priority().name()));
@@ -190,6 +195,7 @@ public class EmergencyRequestService {
             case FULFILLED -> request.fulfil();
             default -> throw new IllegalArgumentException("Unsupported request state: " + status);
         }
+        repository.save(request);
         recordEvent(request, event, "Automatic workflow transition");
     }
 
@@ -260,6 +266,7 @@ public class EmergencyRequestService {
                 return false;
             }
             request.expire(now);
+            repository.save(request);
             reservationService.expireForRequest(requestId);
             eventRepository.save(new RequestEvent(request, "EXPIRED", "Required-by time elapsed", null));
             auditService.record("REQUEST_EXPIRE", "EMERGENCY_REQUEST", request.getPublicId(),

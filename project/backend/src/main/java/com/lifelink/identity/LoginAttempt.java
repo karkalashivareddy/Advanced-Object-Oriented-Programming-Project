@@ -49,6 +49,12 @@ public class LoginAttempt {
         return lockedUntil != null && lockedUntil.isAfter(now);
     }
 
+    void restoreMongoState(Long id, int failedCount, Instant lockedUntil) {
+        this.id = id;
+        this.failedCount = failedCount;
+        this.lockedUntil = lockedUntil;
+    }
+
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public int getFailedCount() { return failedCount; }

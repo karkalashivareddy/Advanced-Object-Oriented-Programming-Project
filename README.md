@@ -50,7 +50,7 @@ The application is a modular Java monolith with a separate static web client:
 
 - **Java 21 / Spring Boot 3.5.16** owns entities, invariants, validation, transactions, authorization decisions, repository queries, and analytics calculations.
 - **React 19 / TypeScript 5.9 / Vite 7** provides forms, tables, charts, role-aware navigation, loading and empty states, and reduced-motion support.
-- **PostgreSQL 16** is the development database, managed by Flyway migrations `V1`–`V6`.
+- **MongoDB 7 replica set** is the active Docker Compose runtime. Legacy JPA/PostgreSQL adapters and dependencies remain in source and are not yet removed.
 - **REST `/api/v1`** is the client/server contract. Authenticated **SockJS/STOMP over `/ws`** invalidates notification caches; the REST inbox remains authoritative.
 
 Java is the primary implementation language for the AOOP assessment. React/TypeScript is retained by project decision for the web interface; the application is not described as Java-only or Vaadin-based.
@@ -62,13 +62,13 @@ Java is the primary implementation language for the AOOP assessment. React/TypeS
 | Area | Selection |
 | :--- | :--- |
 | Backend language | Java 21 |
-| Backend framework | Spring Boot 3.5.16 — Web MVC, Security, Data JPA/Hibernate, Validation, WebSocket/STOMP, Actuator, springdoc OpenAPI |
+| Backend framework | Spring Boot 3.5.16 — Web MVC, Security, Data MongoDB, Validation, WebSocket/STOMP, Actuator, springdoc OpenAPI |
 | Frontend | React 19, TypeScript 5.9, Vite 7.3, React Router 7, TanStack Query 5, Recharts 3, SockJS + STOMP.js, lucide-react, self-hosted Fraunces/Geist/Geist Mono variable fonts |
-| Database | PostgreSQL 16 via Docker Compose; H2 PostgreSQL mode and Testcontainers PostgreSQL in tests |
-| Migrations | Flyway `V1`–`V6` with Hibernate `ddl-auto=validate` |
+| Active database | MongoDB 7 `rs0` replica set via Docker Compose; local Compass port `27019` |
+| Legacy persistence | JPA/PostgreSQL adapters and Flyway files remain for migration compatibility; MongoDB is used by the Compose backend |
 | Build | Maven Wrapper 3.9.11 (`project/backend`), npm (`project/frontend`) |
 | Tests | JUnit 5, Mockito, Spring Boot Test, Testcontainers, Vitest, Playwright |
-| Local runtime | Docker Compose: PostgreSQL, Spring Boot backend, nginx-served SPA |
+| Local runtime | Docker Compose: authenticated MongoDB replica set, Spring Boot backend, nginx-served SPA |
 
 ```text
 Advanced-Object-Oriented-Programming-Project/
@@ -94,7 +94,7 @@ Advanced-Object-Oriented-Programming-Project/
 | Concept | Where it appears |
 | :--- | :--- |
 | Encapsulation | `BloodUnit`, `EmergencyRequest`, `Reservation`, `Dispatch` expose guarded transition methods |
-| Inheritance | JPA aggregates extend `BaseEntity`; `LifeLinkException` heads the typed exception hierarchy |
+| Inheritance | Domain aggregates share `BaseEntity`; `LifeLinkException` heads the typed exception hierarchy |
 | Polymorphism | Interchangeable `AllocationStrategy` and `CompatibilitySpecification` implementations |
 | Abstraction / interfaces | Repositories, strategies, notification channels, and DTO records |
 | Exception handling | `GlobalExceptionHandler` maps typed exceptions to stable API error codes |
@@ -112,23 +112,24 @@ Class-by-class evidence is in [AOOP concept mapping](project/docs/academic/AOOP_
 
 - JDK 21 — the Maven Wrapper downloads Maven 3.9.11
 - Node.js 24 and npm 11
-- Docker Desktop / Docker Compose for the PostgreSQL-backed stack
+- Docker Desktop / Docker Compose for the MongoDB-backed stack
 - PowerShell on Windows, or an equivalent shell
 
 ### Run the complete local stack
 
 ```powershell
-$env:JWT_SECRET = '<generate-a-long-random-development-secret>'
-docker compose -f project/docker/docker-compose.yml up -d --build
+Copy-Item project/docker/.env.example project/docker/.env
+# Edit project/docker/.env: set unique MongoDB passwords and a random JWT_SECRET.
+docker compose --env-file project/docker/.env -f project/docker/docker-compose.yml up -d --build
 ```
 
 | Service | URL |
 | :--- | :--- |
 | SPA | `http://127.0.0.1:15173` |
 | Backend health | `http://127.0.0.1:18080/actuator/health` |
-| PostgreSQL | `127.0.0.1:15432` |
+| MongoDB Compass | `mongodb://lifelink_admin:<MONGO_ROOT_PASSWORD>@127.0.0.1:27019/lifelink?authSource=admin&directConnection=true` |
 
-Demo seed accounts are development fixtures only; see the [user guide](project/docs/user-guide/USER_GUIDE.md). Do not enable them outside a local or demo profile.
+The backend and browser use the synthetic MongoDB seed data. Demo credentials are development fixtures only; see the [user guide](project/docs/user-guide/USER_GUIDE.md). Do not enable them outside a local or demo profile.
 
 ### Checks
 
@@ -160,12 +161,17 @@ npm run test:e2e
 
 | Gate | Recorded result |
 | :--- | :--- |
-| Backend suite | `.\mvnw.cmd -B -ntp test` — 135 tests run, 0 failures, 0 errors, 8 skipped. Skips are Docker-dependent PostgreSQL Testcontainers classes because the Docker daemon was unavailable in the final workspace. |
-| Frontend unit suite | 55 tests in 11 files passed; strict TypeScript typecheck and Vite production build passed. |
+| Backend suite | Full suite rerun after the seed fixture repair: 154 passed, 0 failures/errors/skips; focused Mongo/API integration tests: 22 passed. |
+| Mongo runtime | Compose backend uses the `mongodb` profile; health and synthetic admin login succeeded with the PostgreSQL container stopped. |
+| Mongo seed | Compass-visible collections include 22 users, 17 donor profiles, 10 units, 2 emergency requests, 1 appointment, 1 reservation, 1 delivered dispatch, and 2 storage locations. |
+| Browser E2E | 46 Playwright executions passed on Chrome and Edge against the Mongo-backed API. |
+| Frontend unit suite | 57 tests passed; strict TypeScript typecheck and Vite production build passed. |
 | Browser tests | 46 Playwright executions passed across Chrome and Edge, including authentication, bounded server-side search, role workflows, mobile focus behaviour, overflow checks, STOMP plus REST polling, forced colors, reduced motion, and accessibility scans. |
 | UI audit | 45 runs passed with 0 console errors, 0 warnings, 0 failed requests, and CLS below 0.05 at five viewports. |
 | Accessibility | Axe WCAG A/AA checks reported zero violations on audited public and workspace routes. This is route-level evidence, not full conformance. |
-| Local stack | H2 development server applied Flyway `V1`–`V6`, seeded demo data, and returned HTTP 200 `UP`. |
+| Local stack | MongoDB, backend, and frontend Compose containers are healthy after rebuilding the backend with the current seed; PostgreSQL is stopped and its existing volume is retained. |
+
+This is an in-progress persistence cutover, not a claim that SQL dependencies, JPA mappings, or all legacy adapters have been deleted. The full interactive business lifecycle via browser and Mongo backup/restore remain unverified.
 
 Full commands, evidence links, and limitations are in [test results](project/docs/quality/TEST_RESULTS.md) and the [final design/motion report](project/frontend/docs/FINAL_REPORT.md). Lighthouse was not run because it is not installed and adding it would exceed the approved dependency set.
 

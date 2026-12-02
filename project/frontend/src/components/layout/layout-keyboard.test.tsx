@@ -135,6 +135,45 @@ describe('notification popover keyboard behaviour', () => {
     expect(screen.queryByRole('button', { name: /Notifications/ })).not.toBeInTheDocument();
     expect(mocks.apiGet).not.toHaveBeenCalledWith('/notifications/unread-count');
   });
+
+  it('does not report a failed unread-count request as zero and allows retry', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.includes('unread-count')) {
+        attempts += 1;
+        if (attempts === 1) throw new Error('count unavailable');
+        return 0;
+      }
+      return { content: [], totalElements: 0, totalPages: 0, size: 8, number: 0 };
+    });
+
+    renderWithProviders(<NotificationCenter />);
+    const trigger = await screen.findByRole('button', { name: 'Notifications, unread count unavailable' });
+    await user.click(trigger);
+    expect(await screen.findByText('Unread count unavailable')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retry count' }));
+    await waitFor(() => expect(trigger).toHaveAccessibleName('Notifications'));
+    expect(screen.getByText('0 unread')).toBeInTheDocument();
+  });
+
+  it('offers retry when the notification list request fails', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    mocks.apiGet.mockImplementation(async (path: string) => {
+      if (path.includes('unread-count')) return 3;
+      attempts += 1;
+      if (attempts === 1) throw new Error('list unavailable');
+      return { content: [], totalElements: 0, totalPages: 0, size: 8, number: 0 };
+    });
+
+    renderWithProviders(<NotificationCenter />);
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('list unavailable');
+    await user.click(screen.getByRole('button', { name: 'Retry notifications' }));
+    expect(await screen.findByText('You are all caught up.')).toBeInTheDocument();
+  });
 });
 
 describe('topbar keyboard behaviour', () => {

@@ -23,6 +23,7 @@ import com.lifelink.notification.NotificationService;
 import com.lifelink.organization.Organization;
 import com.lifelink.reservation.Reservation;
 import com.lifelink.reservation.ReservationRepository;
+import com.lifelink.reservation.IdempotencyStore;
 import com.lifelink.reservation.ReservationService.Idempotency;
 import java.time.Instant;
 import java.util.List;
@@ -41,14 +42,14 @@ public class DispatchService {
     private final NotificationService notificationService;
     private final TenantAccessService tenantAccess;
     private final AuditService auditService;
-    private final Idempotency idempotency;
+    private final IdempotencyStore idempotency;
 
     public DispatchService(DispatchRepository repository, ReservationRepository reservationRepository,
                            EmergencyRequestRepository requestRepository, BloodUnitRepository unitRepository,
                            InventoryMovementRepository movementRepository,
                            EmergencyRequestService requestService, NotificationService notificationService,
                            TenantAccessService tenantAccess, AuditService auditService,
-                           Idempotency idempotency) {
+                           IdempotencyStore idempotency) {
         this.repository = repository;
         this.reservationRepository = reservationRepository;
         this.requestRepository = requestRepository;
@@ -122,6 +123,7 @@ public class DispatchService {
             // The unit is no longer reserved once dispatch owns it; keep the
             // status/pointer invariant enforced by V4 before the transaction commits.
             unit.clearReservation();
+            unitRepository.save(unit);
             movementRepository.save(new InventoryMovement(unit, BloodUnit.Status.RESERVED.name(),
                     BloodUnit.Status.DISPATCHED.name(), "Dispatch created", null));
             requestService.markState(emergencyRequest.getId(), EmergencyRequest.Status.IN_TRANSIT, "DISPATCH_CREATED");
@@ -166,6 +168,7 @@ public class DispatchService {
         tenantAccess.requireOrganizationAndPermission(dispatch.getOrganization().getId(),
                 Permission.DISPATCH_MANAGE);
         dispatch.depart();
+        repository.save(dispatch);
         auditService.record("DISPATCH_DEPART", "DISPATCH", dispatch.getPublicId(),
                 dispatch.getOrganization().getId(), "SUCCESS", Map.of());
         return View.of(dispatch);
@@ -184,6 +187,7 @@ public class DispatchService {
             throw new BusinessRuleViolationException("Dispatch must be in transit or have an open incident before delivery");
         }
         dispatch.deliver(request.recipientName());
+        repository.save(dispatch);
         // Keep the same request -> unit lock order as create/expiry before writing
         // the terminal request state while the unit row is locked.
         EmergencyRequest emergencyRequest = requestRepository.findByIdForUpdate(dispatch.getRequest().getId())
@@ -191,6 +195,7 @@ public class DispatchService {
         BloodUnit unit = unitRepository.findByIdForUpdate(dispatch.getReservation().getBloodUnit().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("BloodUnit", dispatch.getReservation().getBloodUnit().getId()));
         unit.deliver();
+        unitRepository.save(unit);
         movementRepository.save(new InventoryMovement(unit, BloodUnit.Status.DISPATCHED.name(),
                 BloodUnit.Status.DELIVERED.name(), "Delivery confirmed", null));
         requestService.markState(emergencyRequest.getId(), EmergencyRequest.Status.FULFILLED, "DELIVERY_CONFIRMED");
@@ -207,6 +212,7 @@ public class DispatchService {
         tenantAccess.requireOrganizationAndPermission(dispatch.getOrganization().getId(),
                 Permission.DISPATCH_MANAGE);
         dispatch.reportIncident(request.description());
+        repository.save(dispatch);
         auditService.record("DISPATCH_INCIDENT", "DISPATCH", dispatch.getPublicId(),
                 dispatch.getOrganization().getId(), "FAILURE", Map.of("reason", request.description()));
         return View.of(dispatch);

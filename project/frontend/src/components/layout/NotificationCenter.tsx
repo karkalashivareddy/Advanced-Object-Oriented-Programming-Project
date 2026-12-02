@@ -10,14 +10,14 @@ import { useToast } from '@/components/ui';
 import type { NotificationView } from '@/types/domain';
 import type { PageResponse } from '@/types/api';
 
-function unreadFrom(value: unknown): number {
-  if (typeof value === 'number') return value;
+function unreadFrom(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
   if (value && typeof value === 'object') {
     const candidate = value as { count?: unknown; unreadCount?: unknown };
     const raw = candidate.count ?? candidate.unreadCount;
-    if (typeof raw === 'number') return raw;
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return raw;
   }
-  return 0;
+  return undefined;
 }
 
 export function NotificationCenter() {
@@ -73,6 +73,11 @@ export function NotificationCenter() {
 
   const unread = unreadFrom(countQuery.data);
   const notifications = listQuery.data?.content ?? [];
+  const unreadDescription = countQuery.isPending
+    ? 'Loading unread count…'
+    : typeof unread === 'number'
+      ? `${unread} unread`
+      : 'Unread count unavailable';
 
   if (!canRead) return null;
 
@@ -82,13 +87,13 @@ export function NotificationCenter() {
         ref={triggerRef}
         type="button"
         className="btn btn-ghost btn-icon"
-        aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+        aria-label={`Notifications${typeof unread === 'number' && unread > 0 ? `, ${unread} unread` : countQuery.isError ? ', unread count unavailable' : ''}`}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((current) => !current)}
       >
         <Bell size={18} aria-hidden="true" />
-        {unread > 0 && <span className="badge badge-danger" style={{ padding: '0 5px' }}>{unread}</span>}
+        {typeof unread === 'number' && unread > 0 && <span className="badge badge-danger" style={{ padding: '0 5px' }}>{unread}</span>}
       </button>
       {open && (
         <div
@@ -103,11 +108,23 @@ export function NotificationCenter() {
         >
           <div className="popover-header">
             <span>Notifications</span>
-            <span className="text-muted text-xs">{unread} unread</span>
+            <span className="text-muted text-xs">{unreadDescription}</span>
+            {countQuery.isError && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void countQuery.refetch()}>
+                Retry count
+              </button>
+            )}
           </div>
           <div className="popover-list">
             {listQuery.isPending && <p className="card-pad text-muted text-sm">Loading notifications…</p>}
-            {listQuery.isError && <p className="card-pad text-accent text-sm">{getErrorMessage(listQuery.error)}</p>}
+            {listQuery.isError && (
+              <div className="card-pad text-accent text-sm" role="alert">
+                <p>{getErrorMessage(listQuery.error)}</p>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void listQuery.refetch()}>
+                  Retry notifications
+                </button>
+              </div>
+            )}
             {listQuery.isSuccess && notifications.length === 0 && (
               <p className="card-pad text-muted text-sm">You are all caught up.</p>
             )}

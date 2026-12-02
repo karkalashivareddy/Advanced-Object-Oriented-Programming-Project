@@ -63,6 +63,9 @@ public class BloodUnit extends BaseEntity {
     @JoinColumn(name = "donation_id")
     private Donation donation;
 
+    @jakarta.persistence.Transient
+    private Long donationId;
+
     @Column(name = "active_reservation_id")
     private Long activeReservationId;
 
@@ -92,6 +95,7 @@ public class BloodUnit extends BaseEntity {
         this.storageLocation = storageLocation.trim();
         this.organization = organization;
         this.donation = donation;
+        this.donationId = donation == null ? null : donation.getId();
         this.status = Status.QUARANTINED;
         this.released = false;
     }
@@ -214,7 +218,27 @@ public class BloodUnit extends BaseEntity {
     public String getStorageLocation() { return storageLocation; }
     public Organization getOrganization() { return organization; }
     public Donation getDonation() { return donation; }
+    public Long getDonationId() { return donation == null ? donationId : donation.getId(); }
     public Long getActiveReservationId() { return activeReservationId; }
+
+    void restoreMongoState(String unitNumber, BloodGroup bloodGroup, ComponentType componentType, Status status,
+                           boolean released, Instant collectedAt, Instant expiresAt, String storageLocation,
+                           Organization organization, Long donationId, Long activeReservationId,
+                           Long id, String publicId, Instant createdAt, Instant updatedAt, long version) {
+        this.unitNumber = unitNumber;
+        this.bloodGroup = bloodGroup;
+        this.componentType = componentType;
+        this.status = status;
+        this.released = released;
+        this.collectedAt = collectedAt;
+        this.expiresAt = expiresAt;
+        this.storageLocation = storageLocation;
+        this.organization = organization;
+        this.donation = null;
+        this.donationId = donationId;
+        this.activeReservationId = activeReservationId;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 
     @Override
     public boolean equals(Object other) {

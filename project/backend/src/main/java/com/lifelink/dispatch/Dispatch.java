@@ -119,4 +119,21 @@ public class Dispatch extends BaseEntity {
     public Instant getDeliveredAt() { return deliveredAt; }
     public String getRecipientName() { return recipientName; }
     public String getIncidentDescription() { return incidentDescription; }
+
+    void restoreMongoState(Reservation reservation, EmergencyRequest request, Organization organization,
+                           String assignedStaff, String idempotencyKey, Status status, Instant dispatchedAt,
+                           Instant deliveredAt, String recipientName, String incidentDescription, Long id,
+                           String publicId, Instant createdAt, Instant updatedAt, long version) {
+        this.reservation = reservation;
+        this.request = request;
+        this.organization = organization;
+        this.assignedStaff = assignedStaff;
+        this.idempotencyKey = idempotencyKey;
+        this.status = status;
+        this.dispatchedAt = dispatchedAt;
+        this.deliveredAt = deliveredAt;
+        this.recipientName = recipientName;
+        this.incidentDescription = incidentDescription;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

@@ -22,13 +22,10 @@ import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,7 +45,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuditService auditService;
     private final long refreshTokenDays;
-    private final ConcurrentHashMap<String, Instant> revokedAccessTokens = new ConcurrentHashMap<>();
+    private final AccessTokenRevocationStore accessTokenRevocations;
 
     public AuthService(UserRepository userRepository,
                        OrganizationMembershipRepository membershipRepository,
@@ -60,7 +57,21 @@ public class AuthService {
                        @Value("${security.jwt.refresh-token-days}") long refreshTokenDays) {
         this(userRepository, membershipRepository, refreshTokenRepository, loginAttemptRepository,
                 new LoginAttemptRecorder(loginAttemptRepository), passwordEncoder, jwtService,
-                auditService, refreshTokenDays);
+                auditService, new InMemoryAccessTokenRevocationStore(), refreshTokenDays);
+    }
+
+    public AuthService(UserRepository userRepository,
+                       OrganizationMembershipRepository membershipRepository,
+                       RefreshTokenRepository refreshTokenRepository,
+                       LoginAttemptRepository loginAttemptRepository,
+                       LoginAttemptRecorder loginAttemptRecorder,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       AuditService auditService,
+                       @Value("${security.jwt.refresh-token-days}") long refreshTokenDays) {
+        this(userRepository, membershipRepository, refreshTokenRepository, loginAttemptRepository,
+                loginAttemptRecorder, passwordEncoder, jwtService, auditService,
+                new InMemoryAccessTokenRevocationStore(), refreshTokenDays);
     }
 
     @Autowired
@@ -72,6 +83,7 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AuditService auditService,
+                       AccessTokenRevocationStore accessTokenRevocations,
                        @Value("${security.jwt.refresh-token-days}") long refreshTokenDays) {
         this.userRepository = userRepository;
         this.membershipRepository = membershipRepository;
@@ -81,6 +93,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditService = auditService;
+        this.accessTokenRevocations = accessTokenRevocations;
         this.refreshTokenDays = refreshTokenDays;
     }
 
@@ -143,6 +156,7 @@ public class AuthService {
             throw new AuthenticationFailedException("Account is not active");
         }
         stored.revoke(now);
+        refreshTokenRepository.save(stored);
         auditService.record("REFRESH", "USER", stored.getUser().getPublicId(), null, "SUCCESS", Map.of());
         return issueTokens(stored.getUser());
     }
@@ -155,6 +169,7 @@ public class AuthService {
         String target = refreshTokenRepository.findByTokenHash(hash(rawToken))
                 .map(token -> {
                     token.revoke(Instant.now());
+                    refreshTokenRepository.save(token);
                     return token.getUser().getPublicId();
                 })
                 .orElse("unknown");
@@ -166,27 +181,11 @@ public class AuthService {
      * multi-instance deployments should pair it with shared session revocation or a short TTL.
      */
     public void revokeAccessToken(String jti, Instant expiresAt) {
-        if (jti == null || jti.isBlank() || expiresAt == null) {
-            return;
-        }
-        Instant now = Instant.now();
-        revokedAccessTokens.entrySet().removeIf(entry -> !entry.getValue().isAfter(now));
-        revokedAccessTokens.put(jti, expiresAt);
+        accessTokenRevocations.revoke(jti, expiresAt, Instant.now());
     }
 
     public boolean isAccessTokenRevoked(String jti) {
-        if (jti == null || jti.isBlank()) {
-            return true;
-        }
-        Instant expiresAt = revokedAccessTokens.get(jti);
-        if (expiresAt == null) {
-            return false;
-        }
-        if (!expiresAt.isAfter(Instant.now())) {
-            revokedAccessTokens.remove(jti, expiresAt);
-            return false;
-        }
-        return true;
+        return accessTokenRevocations.isRevoked(jti, Instant.now());
     }
 
     @Transactional
@@ -284,7 +283,10 @@ public class AuthService {
     }
 
     private void revokeAll(User user, Instant now) {
-        refreshTokenRepository.findByUserId(user.getId()).forEach(t -> t.revoke(now));
+        refreshTokenRepository.findByUserId(user.getId()).forEach(t -> {
+            t.revoke(now);
+            refreshTokenRepository.save(t);
+        });
     }
 
     private byte[] randomBytes(int length) {
@@ -309,7 +311,6 @@ public class AuthService {
  * AuthenticationFailedException that rolls back the login transaction. The row is locked for
  * update to serialize concurrent attempts for the same email.
  */
-@Component
 class LoginAttemptRecorder {
     private final LoginAttemptRepository repository;
 
@@ -317,31 +318,15 @@ class LoginAttemptRecorder {
         this.repository = repository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     boolean isLocked(String email, Instant now) {
         return repository.findByEmail(email).map(attempt -> attempt.isLocked(now)).orElse(false);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     void recordFailure(String email, Instant now, int threshold, Duration lockDuration) {
-        LoginAttempt attempt = repository.findByEmailForUpdate(email)
-                .orElseGet(() -> new LoginAttempt(email));
-        attempt.registerFailure(now, threshold, lockDuration);
-        try {
-            repository.saveAndFlush(attempt);
-        } catch (DataIntegrityViolationException ex) {
-            // A concurrent first attempt inserted the row; retry under its lock.
-            LoginAttempt existing = repository.findByEmailForUpdate(email).orElseThrow(() -> ex);
-            existing.registerFailure(now, threshold, lockDuration);
-            repository.saveAndFlush(existing);
-        }
+        repository.recordFailure(email, now, threshold, lockDuration);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     void clear(String email) {
-        repository.findByEmailForUpdate(email).ifPresent(attempt -> {
-            attempt.clear();
-            repository.save(attempt);
-        });
+        repository.clear(email);
     }
 }

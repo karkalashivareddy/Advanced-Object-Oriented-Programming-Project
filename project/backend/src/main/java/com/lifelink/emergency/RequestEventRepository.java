@@ -1,8 +1,8 @@
 package com.lifelink.emergency;
 
 import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface RequestEventRepository extends JpaRepository<RequestEvent, Long> {
+public interface RequestEventRepository {
+    RequestEvent save(RequestEvent event);
     List<RequestEvent> findByRequestIdOrderByOccurredAtDesc(Long requestId);
 }

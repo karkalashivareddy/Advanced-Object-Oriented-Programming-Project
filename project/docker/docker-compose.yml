@@ -5,32 +5,58 @@
 name: lifelink
 
 services:
-  db:
-    image: postgres:16-alpine
-    container_name: lifelink-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-lifelink}
-      POSTGRES_USER: ${POSTGRES_USER:-lifelink}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lifelink_dev_only}
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+  mongo-key-init:
+    image: alpine:3.20
+    container_name: lifelink-mongo-key-init
+    restart: "no"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -s /keyfile/mongo-keyfile ]; then
+          head -c 768 /dev/urandom | base64 | tr -d '\n' > /keyfile/mongo-keyfile
+        fi
+        chown 999:999 /keyfile/mongo-keyfile
+        chmod 400 /keyfile/mongo-keyfile
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-    # Localhost-only; remove this ports block for full network isolation.
+      - mongo_key:/keyfile
+
+  mongo:
+    image: mongo:7.0.14
+    container_name: lifelink-mongo
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--auth", "--keyFile", "/run/mongo-key/mongo-keyfile"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-lifelink_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in project/docker/.env}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:-lifelink_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in project/docker/.env}
+    volumes:
+      - mongodb_data:/data/db
+      - mongo_key:/run/mongo-key:ro
     ports:
-      - target: 5432
-        published: ${POSTGRES_PORT:-15432}
+      - target: 27017
+        published: ${MONGO_PORT:-27019}
         host_ip: 127.0.0.1
         protocol: tcp
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lifelink} -d ${POSTGRES_DB:-lifelink}"]
-      interval: 10s
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host localhost --port 27017
+          --username "$$MONGO_INITDB_ROOT_USERNAME"
+          --password "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin
+          --eval 'try { const status = rs.status(); } catch (e) { if (e.code === 94) { const result = rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); } else throw e; } if (!db.hello().isWritablePrimary) quit(1); const appDb=db.getSiblingDB("lifelink"); const appUser=process.env.MONGO_APP_USERNAME; if (!appDb.getUser(appUser)) appDb.createUser({user:appUser,pwd:process.env.MONGO_APP_PASSWORD,roles:[{role:"readWrite",db:"lifelink"}]});'
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 15s
+      retries: 30
+      start_period: 30s
     networks:
       - lifelink_net
-    mem_limit: 512m
+    mem_limit: 768m
     cpus: 0.75
 
   backend:
@@ -44,11 +70,9 @@ services:
     container_name: lifelink-backend
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: postgres
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-lifelink}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-lifelink}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-lifelink_dev_only}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for the postgres profile}
+      SPRING_PROFILES_ACTIVE: mongodb
+      SPRING_DATA_MONGODB_URI: "mongodb://${MONGO_APP_USERNAME:-lifelink_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in project/docker/.env}@mongo:27017/lifelink?authSource=lifelink&replicaSet=rs0"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for the mongodb profile}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       # The browser connects to the published frontend origin, while Spring sees
       # the internal backend host. Allow both loopback spellings for local use.
@@ -62,7 +86,7 @@ services:
         host_ip: 127.0.0.1
         protocol: tcp
     depends_on:
-      db:
+      mongo:
         condition: service_healthy
     healthcheck:
       # TCP liveness probe only; /actuator/health is verified by backend tests.
@@ -105,7 +129,10 @@ services:
     cpus: 0.5
 
 volumes:
+  # Kept for recovery of the verified historical PostgreSQL database; no service uses it.
   postgres_data:
+  mongodb_data:
+  mongo_key:
 
 networks:
   lifelink_net:

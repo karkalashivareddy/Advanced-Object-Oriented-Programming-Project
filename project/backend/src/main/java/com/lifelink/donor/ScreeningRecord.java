@@ -47,4 +47,11 @@ public class ScreeningRecord extends BaseEntity {
     public String getNotes() { return notes; }
     public User getScreenedBy() { return screenedBy; }
     public Instant getScreenedAt() { return screenedAt; }
+
+    void restoreMongoScreenedAt(Instant restoredScreenedAt) {
+        if (restoredScreenedAt == null) {
+            throw new IllegalArgumentException("Screening timestamp is required");
+        }
+        this.screenedAt = restoredScreenedAt;
+    }
 }

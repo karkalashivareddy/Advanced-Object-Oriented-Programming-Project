@@ -45,4 +45,14 @@ public class RequestEvent extends BaseEntity {
     public String getNotes() { return notes; }
     public Long getActorId() { return actorId; }
     public Instant getOccurredAt() { return occurredAt; }
+
+    void restoreMongoState(EmergencyRequest request, String action, String notes, Long actorId, Instant occurredAt,
+                           Long id, String publicId, Instant createdAt, Instant updatedAt, long version) {
+        this.request = request;
+        this.action = action;
+        this.notes = notes;
+        this.actorId = actorId;
+        this.occurredAt = occurredAt;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

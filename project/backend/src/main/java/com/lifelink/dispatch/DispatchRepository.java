@@ -1,10 +1,15 @@
 package com.lifelink.dispatch;
 
 import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
-public interface DispatchRepository extends JpaRepository<Dispatch, Long> {
-    java.util.Optional<Dispatch> findByIdempotencyKey(String idempotencyKey);
+public interface DispatchRepository {
+    Optional<Dispatch> findById(Long id);
+    List<Dispatch> findAll();
+    Dispatch save(Dispatch dispatch);
+    default Dispatch saveAndFlush(Dispatch dispatch) { return save(dispatch); }
+    long count();
+    Optional<Dispatch> findByIdempotencyKey(String idempotencyKey);
     boolean existsByReservationId(Long reservationId);
     List<Dispatch> findByRequestId(Long requestId);
     long countByStatus(Dispatch.Status status);

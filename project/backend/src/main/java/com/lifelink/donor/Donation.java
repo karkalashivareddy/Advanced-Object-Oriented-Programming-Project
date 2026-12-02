@@ -82,4 +82,11 @@ public class Donation extends BaseEntity {
     public Instant getDonatedAt() { return donatedAt; }
     public Status getStatus() { return status; }
     public String getNotes() { return notes; }
+
+    void restoreMongoStatus(Status restoredStatus) {
+        if (restoredStatus == null) {
+            throw new IllegalArgumentException("Donation status is required");
+        }
+        this.status = restoredStatus;
+    }
 }

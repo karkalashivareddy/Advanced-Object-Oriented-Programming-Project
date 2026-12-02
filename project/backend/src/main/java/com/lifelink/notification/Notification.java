@@ -72,4 +72,11 @@ public class Notification extends BaseEntity {
     public Channel getChannel() { return channel; }
     public Status getStatus() { return status; }
     public Instant getReadAt() { return readAt; }
+
+    void restoreMongoState(Long id, String publicId, Instant createdAt, Instant updatedAt,
+                           long version, Status status, Instant readAt) {
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+        this.status = status;
+        this.readAt = readAt;
+    }
 }

@@ -69,4 +69,26 @@ public class AuditEvent {
     public String getMetadata() { return metadata; }
     public String getOutcome() { return outcome; }
     public Instant getOccurredAt() { return occurredAt; }
+
+    void restoreMongoId(Long id) {
+        if (id == null || id < 1 || this.id != null) {
+            throw new IllegalArgumentException("Invalid MongoDB audit event identifier");
+        }
+        this.id = id;
+    }
+
+    void restoreMongoState(Long id, Long actorId, Long organizationId, String action, String targetType,
+                           String targetId, String correlationId, String metadata, String outcome,
+                           Instant occurredAt) {
+        restoreMongoId(id);
+        this.actorId = actorId;
+        this.organizationId = organizationId;
+        this.action = action;
+        this.targetType = targetType;
+        this.targetId = targetId;
+        this.correlationId = correlationId;
+        this.metadata = metadata;
+        this.outcome = outcome;
+        this.occurredAt = occurredAt;
+    }
 }

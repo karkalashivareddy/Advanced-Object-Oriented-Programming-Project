@@ -87,6 +87,13 @@ public class User extends BaseEntity {
         this.tokenVersion++;
     }
 
+    public void restoreTokenVersion(long restoredTokenVersion) {
+        if (restoredTokenVersion < 0) {
+            throw new IllegalArgumentException("Token version cannot be negative");
+        }
+        this.tokenVersion = restoredTokenVersion;
+    }
+
     public Set<Permission> effectivePermissions() {
         Set<Permission> result = EnumSet.noneOf(Permission.class);
         roles.forEach(role -> result.addAll(role.permissions()));

@@ -91,9 +91,9 @@ public class NotificationService {
 
     @Transactional
     public int processOutbox() {
-        List<OutboxEvent> events = outboxRepository.findDue(Instant.now());
+        Instant now = Instant.now();
+        List<OutboxEvent> events = outboxRepository.claimDue(now, now.plus(2, ChronoUnit.MINUTES), 100);
         for (OutboxEvent event : events) {
-            event.markProcessing();
             try {
                 NotificationPayload payload = objectMapper.readValue(event.getPayload(), NotificationPayload.class);
                 Notification notification = repository.findByPublicId(payload.notificationPublicId())
@@ -101,19 +101,25 @@ public class NotificationService {
                 NotificationChannel channel = channels.get(notification.getChannel());
                 if (channel == null) {
                     notification.markFailed();
+                    repository.save(notification);
                     event.markFailed("No channel implementation", Instant.now().plus(1, ChronoUnit.MINUTES));
+                    outboxRepository.save(event);
                     continue;
                 }
                 var result = channel.send(notification);
                 if (result.delivered()) {
                     notification.markSent();
+                    repository.save(notification);
                     event.markProcessed();
                 } else {
                     notification.markFailed();
+                    repository.save(notification);
                     event.markFailed(result.detail(), Instant.now().plus(5, ChronoUnit.MINUTES));
                 }
+                outboxRepository.save(event);
             } catch (Exception ex) {
                 event.markFailed(ex.getMessage(), Instant.now().plus(5, ChronoUnit.MINUTES));
+                outboxRepository.save(event);
             }
         }
         return events.size();

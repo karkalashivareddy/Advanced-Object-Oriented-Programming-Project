@@ -29,7 +29,7 @@ import com.lifelink.notification.NotificationService;
 import com.lifelink.organization.Organization;
 import com.lifelink.reservation.Reservation;
 import com.lifelink.reservation.ReservationRepository;
-import com.lifelink.reservation.ReservationService.Idempotency;
+import com.lifelink.reservation.IdempotencyStore;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
@@ -56,7 +56,7 @@ class DispatchLockOrderTest {
         NotificationService notifications = mock(NotificationService.class);
         TenantAccessService tenantAccess = mock(TenantAccessService.class);
         AuditService auditService = mock(AuditService.class);
-        Idempotency idempotency = mock(Idempotency.class);
+        IdempotencyStore idempotency = mock(IdempotencyStore.class);
 
         doAnswer(invocation -> ((Supplier<View>) invocation.getArgument(4)).get())
                 .when(idempotency).execute(anyString(), anyString(), anyString(), eq(View.class), any());

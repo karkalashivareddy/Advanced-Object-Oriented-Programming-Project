@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lifelink.common.CorrelationContext;
 import com.lifelink.common.CorrelationIdFilter;
 import com.lifelink.common.ErrorResponse;
+import com.lifelink.common.InMemoryRateLimitStore;
+import com.lifelink.common.RateLimitStore;
 import com.lifelink.common.exception.ErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -18,13 +20,13 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -107,8 +109,9 @@ public class SecurityConfig {
     @Bean
     public AuthRateLimitFilter authRateLimitFilter(
             @Value("${lifelink.rate-limit.auth-max-attempts}") int maxAttempts,
-            @Value("${lifelink.rate-limit.auth-window-seconds}") long windowSeconds) {
-        return new AuthRateLimitFilter(maxAttempts, windowSeconds, objectMapper);
+            @Value("${lifelink.rate-limit.auth-window-seconds}") long windowSeconds,
+            RateLimitStore rateLimitStore) {
+        return new AuthRateLimitFilter(maxAttempts, windowSeconds, objectMapper, rateLimitStore);
     }
 
     @Bean
@@ -139,17 +142,23 @@ public class SecurityConfig {
                 code, message, Map.of(), correlationId));
     }
 
-    /** In-memory, fixed-window failure counter for unauthenticated auth endpoints. */
+    /** Shared fixed-window failure counter for unauthenticated auth endpoints. */
     public static final class AuthRateLimitFilter extends OncePerRequestFilter {
         private final int maxAttempts;
-        private final long windowMillis;
+        private final Duration window;
         private final ObjectMapper objectMapper;
-        private final ConcurrentHashMap<String, FailureWindow> failures = new ConcurrentHashMap<>();
+        private final RateLimitStore rateLimitStore;
 
         public AuthRateLimitFilter(int maxAttempts, long windowSeconds, ObjectMapper objectMapper) {
+            this(maxAttempts, windowSeconds, objectMapper, new InMemoryRateLimitStore());
+        }
+
+        public AuthRateLimitFilter(int maxAttempts, long windowSeconds, ObjectMapper objectMapper,
+                                   RateLimitStore rateLimitStore) {
             this.maxAttempts = Math.max(1, maxAttempts);
-            this.windowMillis = Math.max(1, windowSeconds) * 1000L;
+            this.window = Duration.ofSeconds(Math.max(1, windowSeconds));
             this.objectMapper = objectMapper;
+            this.rateLimitStore = rateLimitStore;
         }
 
         @Override
@@ -163,10 +172,8 @@ public class SecurityConfig {
                 throws ServletException, IOException {
             CachedBodyRequestWrapper wrapped = new CachedBodyRequestWrapper(request);
             String key = request.getRemoteAddr() + "|" + request.getRequestURI() + "|" + accountKey(wrapped);
-            long now = System.currentTimeMillis();
-            FailureWindow window = failures.compute(key, (ignored, current) ->
-                    current == null || current.expiresAt <= now ? new FailureWindow(now + windowMillis) : current);
-            if (window.count.get() >= maxAttempts) {
+            Instant now = Instant.now();
+            if (!rateLimitStore.tryAcquire("auth", key, maxAttempts, window, now)) {
                 response.setStatus(429);
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 objectMapper.writeValue(response.getWriter(), ErrorResponse.of(
@@ -174,12 +181,14 @@ public class SecurityConfig {
                         Map.of(), CorrelationContext.id()));
                 return;
             }
-            chain.doFilter(wrapped, response);
-            if (response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED) {
-                window.count.incrementAndGet();
-            }
-            if (failures.size() > 1000) {
-                failures.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
+            boolean failedAuthentication = false;
+            try {
+                chain.doFilter(wrapped, response);
+                failedAuthentication = response.getStatus() == HttpServletResponse.SC_UNAUTHORIZED;
+            } finally {
+                if (!failedAuthentication) {
+                    rateLimitStore.release("auth", key, window, Instant.now());
+                }
             }
         }
 
@@ -202,15 +211,6 @@ public class SecurityConfig {
                 return "unparsed";
             }
             return "anonymous";
-        }
-
-        private static final class FailureWindow {
-            private final AtomicInteger count = new AtomicInteger();
-            private final long expiresAt;
-
-            private FailureWindow(long expiresAt) {
-                this.expiresAt = expiresAt;
-            }
         }
 
         private static final class CachedBodyRequestWrapper extends HttpServletRequestWrapper {

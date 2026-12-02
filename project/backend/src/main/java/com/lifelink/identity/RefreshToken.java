@@ -55,9 +55,18 @@ public class RefreshToken {
         }
     }
 
+    void assignMongoGeneratedId(Long id) {
+        this.id = id;
+    }
+
+    void restoreMongoCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
     public Long getId() { return id; }
     public User getUser() { return user; }
     public String getTokenHash() { return tokenHash; }
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getRevokedAt() { return revokedAt; }
+    Instant getCreatedAt() { return createdAt; }
 }

@@ -55,4 +55,10 @@ public class ConsentRecord extends BaseEntity {
     public boolean isGranted() { return granted; }
     public Instant getGrantedAt() { return grantedAt; }
     public Instant getWithdrawnAt() { return withdrawnAt; }
+
+    void restoreMongoState(boolean restoredGranted, Instant restoredGrantedAt, Instant restoredWithdrawnAt) {
+        this.granted = restoredGranted;
+        this.grantedAt = restoredGrantedAt;
+        this.withdrawnAt = restoredWithdrawnAt;
+    }
 }

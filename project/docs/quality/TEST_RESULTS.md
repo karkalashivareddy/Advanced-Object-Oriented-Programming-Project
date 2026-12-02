@@ -1,11 +1,36 @@
 # LifeLink Verified Test Results
 
-## Final verification — 27 November 2026 (current)
+## Current MongoDB cutover verification — 2 December 2026
 
-Branch `feature/lifelink-bloodstream-experience`; working-tree HEAD
-`566e14071675716c9b507e8df37751a92fd139cf`. These results cover the current
-uncommitted cinematic redesign increment. Publication status is recorded in
-[`../reviews/LIFELINK_NEXT_LEVEL_IMPLEMENTATION_REPORT.md`](../reviews/LIFELINK_NEXT_LEVEL_IMPLEMENTATION_REPORT.md).
+Branch `feature/lifelink-bloodstream-experience`, base HEAD `860ff0f`;
+implementation remains uncommitted. PostgreSQL is stopped, the existing
+recovery volume is retained, and Compose backend/frontend/MongoDB are healthy.
+
+| Area | Command / evidence | Result |
+| --- | --- | --- |
+| Mongo runtime | Compose with `SPRING_PROFILES_ACTIVE=mongodb`; backend and frontend health checks after rebuilding current source | Passed; backend and frontend returned HTTP 200; MongoDB, backend and frontend containers are healthy |
+| Mongo Compass data | Authenticated `mongosh` query against `lifelink` after the latest backend rebuild | 24 populated collections; 22 users, 17 donor profiles, 10 units, 2 requests, 1 appointment, 1 reservation, 1 delivered dispatch, 2 storage locations; deterministic delivery outbox event is `PROCESSED`; 3 notifications |
+| Persistence restart | Restarted Mongo and backend containers; checked health/login and counts before the latest outbox seed change | Passed; existing seed data remained and additive seeding did not duplicate the completed dispatch |
+| Reservation contention | `MongoInventoryLifecycleIntegrationTest` | 50 concurrent claims; exactly one reservation succeeded |
+| Mongo persistence/security | Focused identity, donor, lifecycle, outbox/audit/analytics/idempotency and auth tests | 20 passed, 0 failures/errors; includes persistent revocation, shared rate limiting, geospatial discovery and lifecycle persistence |
+| Backend regression | `.\mvnw.cmd test` after the dedicated dispatch-unit and outbox seed changes | **154 passed, 0 failures/errors/skips** |
+| Focused Mongo/API integration | `.\mvnw.cmd -Dtest=MongoNotificationAuditAnalyticsIdempotencyIntegrationTest,SchemaAndApiIntegrationTest test` | **22 passed, 0 failures/errors/skips** |
+| Seed regression repair | Full suite initially exposed exhausted available units; added a dedicated demo dispatch unit | Included in the passing 154-test rerun |
+| Frontend | Existing 57-unit-test/typecheck/build result plus rebuilt Compose image | Passed; live SPA `/healthz` and root returned HTTP 200 |
+| Browser E2E | `VITE_API_PROXY_TARGET=http://127.0.0.1:18080 npm run test:e2e` against the Mongo-backed API | 46 passed across Chrome and Edge, 0 failed |
+| Compose build | `docker compose ... up -d --build` | Passed after normalizing the CRLF Maven wrapper in the Linux Docker build |
+| Git hygiene | `git diff --check` | Passed; line-ending warnings remain |
+
+The full backend suite now passes after the seed-fixture repair. E2E covers public pages, authenticated dashboards, filters, donor and
+donation workspaces, notification transport, accessibility and responsive
+states; the full interactive donation-to-delivery workflow, Mongo backup/restore,
+schema validators, and complete SQL/JPA dependency removal remain outstanding.
+No production-readiness or complete-migration claim is made.
+
+## Historical verification — 27 November 2026 (superseded)
+
+The results below cover the earlier uncommitted cinematic redesign increment.
+They are retained as history and are not the current MongoDB cutover evidence.
 Existing unrelated edits, including `LAB-WORK/`, are outside test scope.
 
 | Area | Command / evidence | Result |

@@ -172,4 +172,25 @@ public class EmergencyRequest extends BaseEntity {
     public Long getCreatedBy() { return createdBy; }
     public Long getVerifiedBy() { return verifiedBy; }
     public Long getApprovedBy() { return approvedBy; }
+
+    void restoreMongoState(String requestNumber, Organization organization, String patientRef,
+                           BloodGroup bloodGroup, ComponentType componentType, int quantity, Priority priority,
+                           Instant requiredBy, Status status, String reason, Long createdBy, Long verifiedBy,
+                           Long approvedBy, Long id, String publicId, Instant createdAt, Instant updatedAt,
+                           long version) {
+        this.requestNumber = requestNumber;
+        this.requestingOrganization = organization;
+        this.patientRef = patientRef;
+        this.bloodGroup = bloodGroup;
+        this.componentType = componentType;
+        this.quantity = quantity;
+        this.priority = priority;
+        this.requiredBy = requiredBy;
+        this.status = status;
+        this.reason = reason;
+        this.createdBy = createdBy;
+        this.verifiedBy = verifiedBy;
+        this.approvedBy = approvedBy;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

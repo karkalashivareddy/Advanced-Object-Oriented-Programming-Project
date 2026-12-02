@@ -16,6 +16,7 @@ import com.lifelink.inventory.BloodUnitRepository;
 import com.lifelink.reservation.Reservation;
 import com.lifelink.reservation.ReservationRepository;
 import com.lifelink.reservation.ReservationService;
+import com.lifelink.reservation.IdempotencyStore;
 import com.lifelink.reservation.ReservationService.Idempotency;
 import com.lifelink.reservation.dto.ReservationDtos.CreateRequest;
 import com.lifelink.reservation.dto.ReservationDtos.View;
@@ -40,7 +41,7 @@ public class AllocationService {
     private final CompatibilitySpecification specification;
     private final TenantAccessService tenantAccess;
     private final AuditService auditService;
-    private final Idempotency idempotency;
+    private final IdempotencyStore idempotency;
     private final String ruleVersion;
 
     public AllocationService(EmergencyRequestRepository requestRepository,
@@ -52,7 +53,7 @@ public class AllocationService {
                              CompatibilitySpecification specification,
                              TenantAccessService tenantAccess,
                              AuditService auditService,
-                             Idempotency idempotency,
+                             IdempotencyStore idempotency,
                              @Value("${lifelink.allocation.rule-version}") String ruleVersion) {
         this.requestRepository = requestRepository;
         this.requestService = requestService;

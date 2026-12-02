@@ -43,6 +43,7 @@ import org.hibernate.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -60,7 +61,7 @@ public class ReservationService {
     private final AuditService auditService;
     private final CompatibilitySpecification specification;
     private final LifecycleBatches lifecycleBatches;
-    private final Idempotency idempotency;
+    private final IdempotencyStore idempotency;
 
     public ReservationService(ReservationRepository repository, BloodUnitRepository unitRepository,
                               EmergencyRequestRepository requestRepository,
@@ -71,7 +72,7 @@ public class ReservationService {
                               AuditService auditService,
                               CompatibilitySpecification specification,
                               LifecycleBatches lifecycleBatches,
-                              Idempotency idempotency) {
+                              IdempotencyStore idempotency) {
         this.repository = repository;
         this.unitRepository = unitRepository;
         this.requestRepository = requestRepository;
@@ -129,9 +130,12 @@ public class ReservationService {
             Reservation reservation = new Reservation(unit, emergencyRequest, organization,
                     Instant.now().plus(RESERVATION_TTL), request.idempotencyKey());
             repository.saveAndFlush(reservation);
-            repository.markActiveUnit(reservation.getId());
+            Instant now = Instant.now();
+            if (!unitRepository.reserveIfAvailable(unit, reservation.getId(), now)) {
+                throw new BusinessRuleViolationException("Unit is not available for reservation");
+            }
             String before = unit.getStatus().name();
-            unit.reserve(reservation.getId(), Instant.now());
+            repository.markActiveUnit(reservation.getId());
             movementRepository.save(new InventoryMovement(unit, before, unit.getStatus().name(),
                     "Reserved for " + emergencyRequest.getRequestNumber(), null));
             auditService.record("RESERVATION_CREATE", "RESERVATION", reservation.getPublicId(),
@@ -147,8 +151,9 @@ public class ReservationService {
                 Permission.RESERVATION_CONFIRM);
         // Clear the sparse slot first: the native UPDATE triggers an auto-flush, and the
         // V4 CHECK requires the slot to be empty before the status leaves ACTIVE.
-        repository.clearActiveUnit(id);
+        repository.clearActiveUnit(reservation);
         reservation.confirm(Instant.now());
+        repository.save(reservation);
         auditService.record("RESERVATION_CONFIRM", "RESERVATION", reservation.getPublicId(),
                 reservation.getOrganization().getId(), "SUCCESS", Map.of());
         return View.of(reservation);
@@ -214,13 +219,15 @@ public class ReservationService {
     private void release(Reservation reservation, String auditAction, boolean expired) {
         BloodUnit unit = unitRepository.findByIdForUpdate(reservation.getBloodUnit().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("BloodUnit", reservation.getBloodUnit().getId()));
-        repository.clearActiveUnit(reservation.getId());
+        repository.clearActiveUnit(reservation);
         if (expired) {
             reservation.expire();
         } else {
             reservation.cancel();
         }
+        repository.save(reservation);
         unit.clearReservation();
+        unitRepository.save(unit);
         movementRepository.save(new InventoryMovement(unit, BloodUnit.Status.RESERVED.name(),
                 unit.getStatus().name(), expired ? "Reservation expired" : "Reservation cancelled", null));
         auditService.record(auditAction, "RESERVATION", reservation.getPublicId(),
@@ -242,7 +249,8 @@ public class ReservationService {
      * the backend files owned by this workstream.
      */
     @Service
-    public static class Idempotency {
+    @Profile("!mongodb")
+    public static class Idempotency implements IdempotencyStore {
         public static final String ALLOCATION_CONFIRM = "ALLOCATION_CONFIRM";
         public static final String RESERVATION_CREATE = "RESERVATION_CREATE";
         public static final String DISPATCH_CREATE = "DISPATCH_CREATE";

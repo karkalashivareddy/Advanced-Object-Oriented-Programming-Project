@@ -139,6 +139,7 @@ public class InventoryService {
         tenantAccess.requireOrganizationAndPermission(unit.getOrganization().getId(), Permission.INVENTORY_RELEASE);
         String before = unit.getStatus().name();
         unit.release(Instant.now());
+        unitRepository.save(unit);
         recordMovement(unit, before, unit.getStatus().name(), "Authorized release");
         auditService.record("INVENTORY_UNIT_RELEASE", "BLOOD_UNIT", unit.getPublicId(),
                 unit.getOrganization().getId(), "SUCCESS", Map.of());
@@ -151,6 +152,7 @@ public class InventoryService {
         tenantAccess.requireOrganizationAndPermission(unit.getOrganization().getId(), Permission.INVENTORY_WRITE);
         String before = unit.getStatus().name();
         unit.markExpired();
+        unitRepository.save(unit);
         recordMovement(unit, before, unit.getStatus().name(), "Marked expired");
         auditService.record("INVENTORY_UNIT_EXPIRE", "BLOOD_UNIT", unit.getPublicId(),
                 unit.getOrganization().getId(), "SUCCESS", Map.of());
@@ -180,6 +182,7 @@ public class InventoryService {
         boolean mutated = !before.equals(unit.getStatus().name()) || beforeReleased != unit.isReleased()
                 || !Objects.equals(beforeLocation, unit.getStorageLocation());
         if (mutated) {
+            unitRepository.save(unit);
             recordMovement(unit, before, unit.getStatus().name(), request.reason());
             auditService.record("INVENTORY_ADJUST", "BLOOD_UNIT", unit.getPublicId(),
                     unit.getOrganization().getId(), "SUCCESS", Map.of("reason", request.reason()));
@@ -315,14 +318,16 @@ public class InventoryService {
             if (unit.getStatus() == BloodUnit.Status.RESERVED && unit.getActiveReservationId() != null) {
                 Reservation reservation = reservationRepository.findById(unit.getActiveReservationId()).orElse(null);
                 if (reservation != null && reservation.getStatus() == Reservation.Status.ACTIVE) {
-                    reservationRepository.clearActiveUnit(reservation.getId());
+                    reservationRepository.clearActiveUnit(reservation);
                     reservation.expire();
+                    reservationRepository.save(reservation);
                     auditService.record("RESERVATION_EXPIRE", "RESERVATION", reservation.getPublicId(),
                             reservation.getOrganization().getId(), "SUCCESS", Map.of());
                 }
             }
             String before = unit.getStatus().name();
             unit.markExpired();
+            unitRepository.save(unit);
             movementRepository.save(new InventoryMovement(unit, before, unit.getStatus().name(),
                     "Automatic expiry", null));
             auditService.record("INVENTORY_UNIT_EXPIRED", "BLOOD_UNIT", unit.getPublicId(),
@@ -344,10 +349,12 @@ public class InventoryService {
             if (dispatchRepository.existsByReservationId(reservationId)) {
                 return false;
             }
-            reservationRepository.clearActiveUnit(reservationId);
+            reservationRepository.clearActiveUnit(reservation);
             reservation.expire();
+            reservationRepository.save(reservation);
             if (unit != null) {
                 unit.clearReservation();
+                unitRepository.save(unit);
                 movementRepository.save(new InventoryMovement(unit, BloodUnit.Status.RESERVED.name(),
                         unit.getStatus().name(), "Reservation expired", null));
             }

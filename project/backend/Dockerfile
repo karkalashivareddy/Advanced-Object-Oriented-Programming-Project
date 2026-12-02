@@ -10,7 +10,7 @@ WORKDIR /workspace
 # Maven wrapper is committed by the backend engineer; no global Maven needed.
 COPY mvnw pom.xml ./
 COPY .mvn ./.mvn
-RUN chmod +x mvnw
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 
 COPY src ./src
 RUN ./mvnw -B -DskipTests -DskipITs package \
@@ -29,7 +29,7 @@ WORKDIR /app
 COPY --from=build --chown=app:app /workspace/app.jar /app/app.jar
 
 ENV JAVA_OPTS="-Xms128m -Xmx512m" \
-    SPRING_PROFILES_ACTIVE=postgres
+    SPRING_PROFILES_ACTIVE=mongodb
 USER app
 EXPOSE 8080
 

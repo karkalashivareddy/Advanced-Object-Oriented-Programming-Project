@@ -97,4 +97,17 @@ public class Reservation extends BaseEntity {
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getConfirmedAt() { return confirmedAt; }
     public String getIdempotencyKey() { return idempotencyKey; }
+
+    void restoreMongoState(BloodUnit bloodUnit, EmergencyRequest request, Organization organization, Status status,
+                           Instant expiresAt, Instant confirmedAt, String idempotencyKey, Long id, String publicId,
+                           Instant createdAt, Instant updatedAt, long version) {
+        this.bloodUnit = bloodUnit;
+        this.request = request;
+        this.organization = organization;
+        this.status = status;
+        this.expiresAt = expiresAt;
+        this.confirmedAt = confirmedAt;
+        this.idempotencyKey = idempotencyKey;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

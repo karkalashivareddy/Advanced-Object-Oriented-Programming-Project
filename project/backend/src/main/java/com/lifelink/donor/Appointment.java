@@ -71,4 +71,24 @@ public class Appointment extends BaseEntity {
     public Instant getScheduledAt() { return scheduledAt; }
     public Status getStatus() { return status; }
     public String getNotes() { return notes; }
+
+    static Appointment mongoReference(Long id) {
+        if (id == null || id < 1) {
+            throw new IllegalArgumentException("Appointment identifier is required");
+        }
+        Appointment appointment = new Appointment();
+        appointment.assignMongoGeneratedId(id);
+        return appointment;
+    }
+
+    static Appointment restoreMongo(DonorProfile donor, Organization organization, Instant scheduledAt,
+                                    Status status, String notes) {
+        Appointment appointment = new Appointment();
+        appointment.donor = donor;
+        appointment.organization = organization;
+        appointment.scheduledAt = scheduledAt;
+        appointment.status = status;
+        appointment.notes = notes;
+        return appointment;
+    }
 }

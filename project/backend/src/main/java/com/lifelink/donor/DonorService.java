@@ -126,6 +126,7 @@ public class DonorService {
         if (request.availability() != null) {
             profile.setAvailability(request.availability());
         }
+        donorRepository.save(profile);
         auditService.record("DONOR_PROFILE_UPDATE", "DONOR", profile.getPublicId(), null, "SUCCESS", Map.of());
         return ProfileView.of(profile);
     }
@@ -165,6 +166,8 @@ public class DonorService {
             requireDonorAccess(profile, Permission.DONOR_MANAGE);
         }
         consent.withdraw(Instant.now());
+        consentRepository.save(consent);
+        donorRepository.save(profile);
         auditService.record("CONSENT_WITHDRAW", "DONOR", profile.getPublicId(), null, "SUCCESS", Map.of());
     }
 
@@ -192,9 +195,13 @@ public class DonorService {
             profile.updateLocation(point, now);
         } else {
             consentRepository.findByDonorIdAndTypeAndGrantedTrueAndWithdrawnAtIsNull(
-                    donorId, "LOCATION_DISCOVERY").forEach(consent -> consent.withdraw(now));
+                    donorId, "LOCATION_DISCOVERY").forEach(consent -> {
+                        consent.withdraw(now);
+                        consentRepository.save(consent);
+                    });
             profile.clearLocation();
         }
+        donorRepository.save(profile);
         auditService.record("DONOR_LOCATION_CONSENT_" + (enabled ? "GRANT" : "WITHDRAW"),
                 "DONOR", profile.getPublicId(), null, "SUCCESS", Map.of("enabled", Boolean.toString(enabled)));
         return new LocationPreferenceView(enabled, enabled ? profile.getLocationUpdatedAt() : null);
@@ -244,6 +251,7 @@ public class DonorService {
             case "REJECT" -> appointment.reject();
             default -> throw new BusinessRuleViolationException("Unknown appointment action");
         }
+        appointmentRepository.save(appointment);
         auditService.record("APPOINTMENT_" + request.action().toUpperCase(), "APPOINTMENT",
                 appointment.getPublicId(), appointment.getOrganization().getId(), "SUCCESS", Map.of());
         return AppointmentView.of(appointment);

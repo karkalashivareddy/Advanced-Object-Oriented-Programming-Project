@@ -52,4 +52,16 @@ public class InventoryMovement extends BaseEntity {
     public String getReason() { return reason; }
     public User getActor() { return actor; }
     public Instant getOccurredAt() { return occurredAt; }
+
+    void restoreMongoState(BloodUnit unit, String fromStatus, String toStatus, String reason, User actor,
+                           Instant occurredAt, Long id, String publicId, Instant createdAt,
+                           Instant updatedAt, long version) {
+        this.unit = unit;
+        this.fromStatus = fromStatus;
+        this.toStatus = toStatus;
+        this.reason = reason;
+        this.actor = actor;
+        this.occurredAt = occurredAt;
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+    }
 }

@@ -33,6 +33,9 @@ public class OutboxEvent extends BaseEntity {
     @Column(name = "next_attempt_at", nullable = false)
     private Instant nextAttemptAt;
 
+    @Column(name = "lease_until")
+    private Instant leaseUntil;
+
     @Column(name = "last_error", length = 500)
     private String lastError;
 
@@ -40,7 +43,15 @@ public class OutboxEvent extends BaseEntity {
     }
 
     public OutboxEvent(String topic, String payload) {
-        this.eventId = java.util.UUID.randomUUID().toString();
+        this(java.util.UUID.randomUUID().toString(), topic, payload);
+    }
+
+    public OutboxEvent(String eventId, String topic, String payload) {
+        if (eventId == null || eventId.isBlank() || topic == null || topic.isBlank()
+                || payload == null) {
+            throw new IllegalArgumentException("Outbox event identifier, topic, and payload are required");
+        }
+        this.eventId = eventId;
         this.topic = topic;
         this.payload = payload;
         this.nextAttemptAt = Instant.now();
@@ -50,9 +61,15 @@ public class OutboxEvent extends BaseEntity {
         this.status = Status.PROCESSING;
     }
 
+    public void markProcessing(Instant leaseUntil) {
+        this.status = Status.PROCESSING;
+        this.leaseUntil = leaseUntil;
+    }
+
     public void markProcessed() {
         this.status = Status.PROCESSED;
         this.attempts++;
+        this.leaseUntil = null;
     }
 
     public void markFailed(String error, Instant retryAt) {
@@ -60,6 +77,7 @@ public class OutboxEvent extends BaseEntity {
         this.lastError = error == null ? "unknown" : error.substring(0, Math.min(400, error.length()));
         this.status = this.attempts >= 5 ? Status.FAILED : Status.PENDING;
         this.nextAttemptAt = retryAt;
+        this.leaseUntil = null;
     }
 
     public String getEventId() { return eventId; }
@@ -68,5 +86,18 @@ public class OutboxEvent extends BaseEntity {
     public Status getStatus() { return status; }
     public int getAttempts() { return attempts; }
     public Instant getNextAttemptAt() { return nextAttemptAt; }
+    public Instant getLeaseUntil() { return leaseUntil; }
     public String getLastError() { return lastError; }
+
+    void restoreMongoState(Long id, String publicId, Instant createdAt, Instant updatedAt,
+                           long version, String eventId, Status status, int attempts,
+                           Instant nextAttemptAt, Instant leaseUntil, String lastError) {
+        restoreMongoMetadata(id, publicId, createdAt, updatedAt, version);
+        this.eventId = eventId;
+        this.status = status;
+        this.attempts = attempts;
+        this.nextAttemptAt = nextAttemptAt;
+        this.leaseUntil = leaseUntil;
+        this.lastError = lastError;
+    }
 }

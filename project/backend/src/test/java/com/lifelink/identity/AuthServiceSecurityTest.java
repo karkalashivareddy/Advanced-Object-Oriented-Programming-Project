@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,7 @@ import com.lifelink.identity.dto.AuthDtos.ChangePasswordRequest;
 import com.lifelink.identity.dto.AuthDtos.LoginRequest;
 import java.lang.reflect.Field;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +63,21 @@ class AuthServiceSecurityTest {
             attempts.put(attempt.getEmail(), attempt);
             return attempt;
         });
+        doAnswer(call -> {
+            String email = call.getArgument(0, String.class);
+            Instant now = call.getArgument(1, Instant.class);
+            int threshold = call.getArgument(2, Integer.class);
+            Duration duration = call.getArgument(3, Duration.class);
+            LoginAttempt attempt = attempts.computeIfAbsent(email, LoginAttempt::new);
+            attempt.registerFailure(now, threshold, duration);
+            return null;
+        }).when(attemptRepository).recordFailure(anyString(), any(Instant.class),
+                org.mockito.ArgumentMatchers.anyInt(), any(Duration.class));
+        doAnswer(call -> {
+            LoginAttempt attempt = attempts.get(call.getArgument(0, String.class));
+            if (attempt != null) attempt.clear();
+            return null;
+        }).when(attemptRepository).clear(anyString());
         when(membershipRepository.findByUserId(anyLong())).thenReturn(List.of());
         when(jwtService.generateAccessToken(any(AuthenticatedUser.class), anyString())).thenReturn("signed-access-token");
         when(jwtService.accessTokenSeconds()).thenReturn(900L);
