@@ -2,7 +2,7 @@
 
 ## Local release-readiness verification — 11 December 2026
 
-Current repository state: `main` at `abb8efe` plus documentation closeout. Hosted run `48794439037` passed all four jobs: backend Maven `verify` (156 tests, 0 failures/errors/skips), frontend dependency audit/typecheck/Vitest (57 tests)/production build, Trivy filesystem scan, and Docker builds plus Critical/High Trivy scans of both runtime images. Backend and frontend CycloneDX SBOMs were generated and uploaded as artifact `lifelink-image-sboms` (artifact ID `16528310243`, 29,095 bytes). An earlier image scan found 12 High Alpine package findings; `apk upgrade --no-cache` in each runtime stage fixed the image gate without suppressing findings. An earlier Maven Central 429 caused by concurrent Maven/Trivy resolution was fixed by job ordering/cache/offline scanning. Historical records below retain their original dates and scope.
+Current repository state: `main` at `8338157` plus documentation closeout. Hosted run `48798192553` passed all four jobs: backend Maven `verify` (156 tests, 0 failures/errors/skips), frontend dependency audit/typecheck/Vitest (57 tests)/production build, Trivy filesystem scan, and Docker builds plus Critical/High Trivy scans of both runtime images. CI uploaded test reports, the exact backend JAR produced by `verify`, and CycloneDX SBOMs (`lifelink-image-sboms`, artifact ID `16529340893`, 29,098 bytes). The container build reuses the verified backend artifact, avoiding a second Maven Central resolution. An earlier image scan found 12 High Alpine package findings; `apk upgrade --no-cache` in each runtime stage fixed the image gate without suppressing findings. An earlier Maven Central 429 caused by concurrent Maven/Trivy resolution was fixed by job ordering/cache/offline scanning. Historical records below retain their original dates and scope.
 
 | Area | Command | Result |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Current repository state: `main` at `abb8efe` plus documentation closeout. Hoste
 | Frontend tests | `project/frontend: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml` | **57 passed across 11 files**; JUnit report generated. Vitest worker count is capped at 2 to avoid unbounded local memory use. |
 | Frontend production build | `project/frontend: npm run build` | Passed after removing eager prefetch of authenticated dashboard/chart route chunks. Main chunk 602.47 kB raw / 190.95 kB gzip; chart chunk 426.19 kB raw / 122.82 kB gzip; Vite still warns above 500 kB. |
 | Frontend typecheck and dependency audit | `npm run typecheck`; `npm audit --audit-level=high` | Both passed; **0 npm vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
-| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48794439037`: all four jobs passed, including both image scans and SBOM publication. |
+| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48798192553`: all four jobs passed, including both image scans and report/SBOM artifact publication. |
 | Mongo runtime | Mongo replica-set Testcontainers | Core persistence, transaction and contention tests passed. No clean-environment backup/restore was performed. |
 | E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
 

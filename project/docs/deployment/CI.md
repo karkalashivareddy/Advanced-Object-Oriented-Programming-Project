@@ -1,6 +1,6 @@
 # Continuous Integration
 
-The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). Hosted run [`48794439037`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48794439037) passed backend `verify`, frontend checks, filesystem scan, both runtime image scans, and both CycloneDX SBOM artifact uploads. The earlier 12 High Alpine package findings were closed by updating packages in each final image; no scanner finding was suppressed. The earlier Maven Central 429 was resolved by sequencing Maven/Trivy and restoring Maven's cache.
+The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). Hosted run [`48798192553`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48798192553) passed backend `verify`, frontend checks, filesystem scan, both runtime image scans, and test/JAR/SBOM artifact uploads. The container job builds the exact backend JAR produced by the passing `verify` job instead of resolving Maven dependencies twice. Earlier 12 High Alpine package findings were closed by updating packages in each final image; no scanner finding was suppressed. The earlier Maven Central 429 was resolved by sequencing Maven/Trivy and restoring Maven's cache.
 
 ## Current jobs
 

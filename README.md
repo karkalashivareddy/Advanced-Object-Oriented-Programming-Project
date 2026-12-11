@@ -168,7 +168,7 @@ npm run test:e2e
 | Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
 | Browser E2E | Historical evidence records 46 executions on Chrome and Edge; no Playwright run was executed during the 11 December hardening increment. |
 | Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
-| CI | Run [`48794439037`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48794439037) passed backend, frontend, filesystem scan, both image builds/scans, and SBOM publication. |
+| CI | Run [`48798192553`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48798192553) passed backend, frontend, filesystem scan, both image builds/scans, and artifact publication. |
 
 This is a locally verified academic/demo build with release hardening in progress. MongoDB is selected by the Compose runtime, but JPA/PostgreSQL adapters remain in the repository. The complete interactive business lifecycle, Mongo backup/restore, and production deployment remain unverified. No production, clinical, or legal-compliance claim is made.
 
