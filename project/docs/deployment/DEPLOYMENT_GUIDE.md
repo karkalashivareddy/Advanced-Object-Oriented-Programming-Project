@@ -160,7 +160,7 @@ The Compose stack is a **development/demo** stack. Before any real deployment, a
 ## 6. Known limitations
 
 1. **No deployment configuration is installed.** There is no Kubernetes, Terraform, or cloud provider configuration in this repository.
-2. **CI is not installed.** Root `.github/workflows` is intentionally absent; `project/deployment/github-actions.yml` is a template and has **not** run. See [CI.md](CI.md). Do not claim a GitHub Actions result.
+2. **CI is installed and has a passing academic/demo verification run.** The root workflow [`../../../.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml) last passed as [run 48799298033](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) for `main` commit `b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`. It covers backend verification, frontend checks/build, Trivy filesystem and image scans, and artifacts. It does not cover the complete Mongo-backed UI lifecycle, database restore drill, full authenticated accessibility review, or performance targets. See [CI.md](CI.md).
 3. **Dev credentials are intentionally weak** and all ports are published on `127.0.0.1`. This is acceptable only on a trusted machine.
 4. **Backend Compose healthcheck is a TCP liveness check**, not an HTTP readiness check. `/actuator/health` is implemented and returned HTTP 200 with liveness/readiness groups in the final Compose run, but the container check itself remains TCP-based.
 5. **SQL cleanup remains incomplete.** JPA mappings, PostgreSQL/H2/Flyway dependencies, and legacy adapters remain in source even though the Compose backend uses MongoDB. Complete their removal only after porting and preserving regression tests.

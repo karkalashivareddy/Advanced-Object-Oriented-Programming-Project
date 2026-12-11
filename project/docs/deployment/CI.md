@@ -1,6 +1,6 @@
 # Continuous Integration
 
-The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). Hosted run [`48798192553`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48798192553) passed backend `verify`, frontend checks, filesystem scan, both runtime image scans, and test/JAR/SBOM artifact uploads. The container job builds the exact backend JAR produced by the passing `verify` job instead of resolving Maven dependencies twice. Earlier 12 High Alpine package findings were closed by updating packages in each final image; no scanner finding was suppressed. The earlier Maven Central 429 was resolved by sequencing Maven/Trivy and restoring Maven's cache.
+The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). Latest verified run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) passed backend `verify`, frontend checks, filesystem scan, both runtime image scans, and test/JAR/SBOM artifact uploads for `main` at `b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`. The container job builds the exact backend JAR produced by the passing `verify` job instead of resolving Maven dependencies twice. Earlier Alpine package findings were closed by updating packages in each final image; no scanner finding was suppressed. Maven Central rate limiting was addressed by sequencing Maven/Trivy, restoring Maven's cache, and reusing the verified JAR.
 
 ## Current jobs
 
@@ -30,4 +30,4 @@ npm run build
 Pop-Location
 ```
 
-The current local execution record is maintained in [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md). Hosted CI status must be checked from GitHub after pushing the branch.
+The local execution record is maintained in [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md). Check the linked GitHub Actions run for the latest hosted result; a successful run covers only the jobs listed above and does not close the separate E2E, accessibility, performance, or restore-drill gates.

@@ -2,11 +2,11 @@
 
 ## Decision
 
-**Status: academic/demo CI gates green; not staging- or production-ready.** Current `main` is `8338157` plus documentation closeout. Hosted run `48798192553` passed backend `verify` (156 tests), frontend checks (57 tests), filesystem scan, both runtime image builds/scans, and report/JAR/SBOM artifact uploads. CI now reuses the tested backend JAR instead of downloading its dependencies a second time. Earlier Alpine High findings and Maven Central rate limiting were fixed and reverified. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, and production operations. No clinical or legal compliance is claimed.
+**Status: academic/demo CI gates green; not staging- or production-ready.** Current `main` is `b21eea7` (`b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`). Hosted run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) passed backend `verify` (156 tests), frontend checks (57 tests), filesystem scan, both runtime image builds/scans, and report/JAR/SBOM artifact uploads. CI reuses the tested backend JAR instead of resolving dependencies a second time for the image build. Earlier Alpine findings and Maven Central rate limiting were fixed and reverified. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, and production operations. No clinical or legal compliance is claimed.
 
 ## Scope and preservation
 
-- Current branch: `main`; tested source commit: `8338157` (`origin/main`). Documentation closeout is being committed separately; the implementation diff is clean.
+- Current branch: `main`; refreshed remote `main` and local `HEAD` both resolve to `b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`; the worktree was clean before this documentation correction.
 - The prior audit is preserved as [`RELEASE_READINESS_AUDIT_2026-12-11_INITIAL.md`](RELEASE_READINESS_AUDIT_2026-12-11_INITIAL.md); dated records are not rewritten to imply earlier verification.
 - `LAB-WORK/`, academic submissions, and the PostgreSQL recovery volume were preserved.
 - No unrelated Docker containers or volumes were stopped, deleted, or pruned, and no host cooling/power settings were changed. Resource cleanup was avoided because Docker is shared with other active projects.
@@ -31,7 +31,7 @@
 - Frontend build: passed. Main bundle 602.47 kB raw (190.95 kB gzip); chart bundle 426.19 kB raw (122.82 kB gzip). Vite warns about the main chunk size.
 - npm audit: **0 vulnerabilities** after `websocket-driver` fix; rerun passed in this increment.
 - `git diff --check`: passed after implementation changes; documentation closeout receives a final check before commit.
-- Hosted GitHub run `48798192553`: backend, frontend, filesystem scan, image build/scans, and report/JAR/SBOM uploads all passed. Earlier runs identified fixable Alpine packages, concurrent Maven Central rate-limiting, and redundant Docker Maven resolution; each root cause has a passing regression run.
+- Hosted GitHub run `48799298033`: backend, frontend, filesystem scan, image build/scans, and report/JAR/SBOM uploads all passed. Earlier runs identified fixable Alpine packages, concurrent Maven Central rate-limiting, and redundant Docker Maven resolution; each root cause has a passing regression run.
 - GitHub repository dashboard: description/topics updated; Dependabot vulnerability alerts enabled. Secret scanning and push protection are enabled. Dependabot security-update PR automation remains disabled to honor the direct-to-`main`, no-PR instruction.
 - Local Docker image builds were avoided to reduce load on the shared laptop; hosted image builds/scans passed. Backup/restore, full lifecycle E2E, full browser matrix, authenticated axe scan, Lighthouse/Web Vitals, penetration/load test, and independent clinical/legal reviews were not run in this increment.
 
