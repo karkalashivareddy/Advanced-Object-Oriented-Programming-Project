@@ -2,7 +2,7 @@ name: LifeLink CI
 
 on:
   push:
-    branches: [main, master, develop, "feature/**"]
+    branches: [main, master, develop]
   pull_request:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
         working-directory: project/backend
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -26,7 +26,7 @@ jobs:
           cache: maven
           cache-dependency-path: project/backend/pom.xml
       - name: Run backend verification
-        run: ./mvnw -B verify
+        run: chmod +x ./mvnw && ./mvnw -B verify
 
   frontend:
     name: Frontend checks (Node 24)
@@ -36,9 +36,9 @@ jobs:
         working-directory: project/frontend
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Set up Node 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
           cache: npm
@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Scan dependencies and repository files
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
