@@ -1,6 +1,6 @@
 # Continuous Integration
 
-The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). GitHub discovers it at the repository root. Hosted run `48781602908` failed on the earlier Boot 3.5.16 baseline. Current changes migrate the backend to Boot 4.2.0 and update the runner/tool selection; a clean hosted run for the current source is pending.
+The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). GitHub discovers it at the repository root. Hosted run `48792345905` passed frontend and failed the backend/Trivy jobs because they concurrently fetched Spring POMs and Maven Central returned HTTP 429. The workflow now sequences the Trivy job after backend verification, restores its Maven cache, and uses Trivy offline dependency resolution. Hosted verification of this correction is pending.
 
 ## Current jobs
 

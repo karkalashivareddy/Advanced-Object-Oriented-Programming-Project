@@ -2,7 +2,7 @@
 
 ## Decision
 
-**Status: not staging- or production-ready.** The `main` branch contains the previously published baseline at `0e79cbe`; an additional local change set hardens the Spring/Mongo runtime and frontend loading behavior. The local backend and frontend gates have passed as recorded below, but the latest hosted CI is a failing baseline run, not a verification of the current local change set. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, image scanning/SBOM CI, and production operations. No clinical or legal compliance is claimed.
+**Status: not staging- or production-ready.** The current `main` commit is `7f257ed`; a local CI-contention fix is pending. Backend and frontend gates have passed locally. Hosted run `48792345905` passed frontend but failed backend and Trivy because the jobs concurrently fetched Spring POMs and Maven Central returned HTTP 429; container builds were skipped. The pending workflow change sequences those jobs and restores Maven dependencies before offline Trivy analysis, but is not yet hosted-verified. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, and production operations. No clinical or legal compliance is claimed.
 
 ## Scope and preservation
 
@@ -31,7 +31,7 @@
 - Frontend build: passed. Main bundle 602.47 kB raw (190.95 kB gzip); chart bundle 426.19 kB raw (122.82 kB gzip). Vite warns about the main chunk size.
 - npm audit: last recorded **0 high/critical vulnerabilities** after `websocket-driver` fix; rerun for this final diff is pending.
 - `git diff --check`: passed before the last documentation-only edits; rerun is pending.
-- Hosted GitHub run `48781602908`: failed for the old Boot 3.5.16 baseline; not evidence about local Boot 4 changes.
+- Hosted GitHub run `48792345905`: frontend passed; Maven/Trivy failed on transient Maven Central HTTP 429 during concurrent resolution. The follow-up sequence/cache/offline-scan fix is local and awaiting hosted proof.
 - Docker image builds, current hosted CI, backup/restore, full lifecycle E2E, full browser matrix, authenticated axe scan, Lighthouse/Web Vitals, penetration/load test, and independent clinical/legal reviews were not run in this increment.
 
 See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md) for detailed dated results and scope. Do not infer that old historical browser evidence covers the current Mongo-backed complete operational workflow.

@@ -2,7 +2,7 @@
 
 ## Local release-readiness verification — 11 December 2026
 
-Current repository state: `main` at `0e79cbe` plus an uncommitted Spring Boot 4.2 / MongoDB image and verification increment. The prior hosted CI run `48781602908` failed: Maven Wrapper distribution download failed on the runner and Trivy flagged Spring Framework CVEs inherited through Boot 3.5.16. This local increment addresses those findings; a new hosted run is pending. Historical records below retain their original dates and scope.
+Current repository state: `main` at `7f257ed` plus a pending CI-contention follow-up. Hosted run `48792345905` passed the frontend job but failed backend Maven and Trivy filesystem scanning because both jobs concurrently fetched transitive Spring POMs and Maven Central returned HTTP 429 with `Retry-After: 1800`; the container job was skipped. The workflow follow-up sequences security after backend and restores Maven's cache before an offline Trivy dependency scan. Historical records below retain their original dates and scope.
 
 | Area | Command | Result |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Current repository state: `main` at `0e79cbe` plus an uncommitted Spring Boot 4.
 | Frontend tests | `project/frontend: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml` | **57 passed across 11 files**; JUnit report generated. Vitest worker count is capped at 2 to avoid unbounded local memory use. |
 | Frontend production build | `project/frontend: npm run build` | Passed after removing eager prefetch of authenticated dashboard/chart route chunks. Main chunk 602.47 kB raw / 190.95 kB gzip; chart chunk 426.19 kB raw / 122.82 kB gzip; Vite still warns above 500 kB. |
 | Frontend typecheck and dependency audit | `npm run typecheck`; `npm audit --audit-level=high` | Both passed; **0 npm vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
-| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48781602908` failed on the old Boot 3.5.16 baseline. The current Boot 4.2.0 / runner Maven fixes are local and require a fresh hosted run. |
+| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48792345905`: frontend passed; backend and Trivy were rate-limited by concurrent Maven Central POM resolution; container job skipped. The job-order/cache follow-up is pending hosted verification. |
 | Mongo runtime | Mongo replica-set Testcontainers | Core persistence, transaction and contention tests passed. No clean-environment backup/restore was performed. |
 | E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
 

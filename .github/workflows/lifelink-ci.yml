@@ -71,7 +71,7 @@ jobs:
   container:
     name: Build and scan container images
     runs-on: ubuntu-24.04
-    needs: [backend, frontend]
+    needs: [backend, frontend, security]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -128,13 +128,22 @@ jobs:
   security:
     name: Trivy filesystem scan
     runs-on: ubuntu-24.04
+    needs: backend
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Java 21 and restore Maven dependencies
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: project/backend/pom.xml
       - name: Scan dependencies and repository files
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.77.0
+          trivy-config: .trivy.yaml
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig

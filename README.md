@@ -168,7 +168,7 @@ npm run test:e2e
 | Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
 | Browser E2E | Historical evidence records 46 executions on Chrome and Edge; no Playwright run was executed during the 11 December hardening increment. |
 | Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
-| CI | Hosted baseline run `48781602908` failed on Boot 3.5.16 and wrapper download; local changes address those findings and add Docker image scanning/SBOM jobs. Hosted rerun of the current source is pending. |
+| CI | Current run `48792345905` passed frontend; backend and Trivy hit Maven Central HTTP 429 while resolving POMs in parallel. The workflow now serializes dependency scanning after Maven verify; rerun pending. |
 
 This is a locally verified academic/demo build with release hardening in progress. MongoDB is selected by the Compose runtime, but JPA/PostgreSQL adapters remain in the repository. The complete interactive business lifecycle, Mongo backup/restore, and production deployment remain unverified. No production, clinical, or legal-compliance claim is made.
 

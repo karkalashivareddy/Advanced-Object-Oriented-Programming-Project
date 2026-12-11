@@ -1,0 +1,5 @@
+# CI restores the Maven cache populated by the successful backend verify job.
+# Keep Java dependency resolution offline here so parallel CI jobs do not make
+# repeated transitive POM requests to Maven Central.
+scan:
+  offline: true
