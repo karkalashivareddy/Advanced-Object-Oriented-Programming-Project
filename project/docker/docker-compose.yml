@@ -21,7 +21,7 @@ services:
       - mongo_key:/keyfile
 
   mongo:
-    image: mongo:7.0.14
+    image: mongo:7.0.50
     container_name: lifelink-mongo
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--auth", "--keyFile", "/run/mongo-key/mongo-keyfile"]
@@ -63,15 +63,12 @@ services:
     build:
       context: ../backend
       dockerfile: Dockerfile
-      args:
-        # Java 21 bytecode target; builder image is Temurin 21 regardless of host JDK.
-        JAVA_VERSION: "21"
     image: lifelink/backend:dev
     container_name: lifelink-backend
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: mongodb
-      SPRING_DATA_MONGODB_URI: "mongodb://${MONGO_APP_USERNAME:-lifelink_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in project/docker/.env}@mongo:27017/lifelink?authSource=lifelink&replicaSet=rs0"
+      SPRING_MONGODB_URI: "mongodb://${MONGO_APP_USERNAME:-lifelink_app}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in project/docker/.env}@mongo:27017/lifelink?authSource=lifelink&replicaSet=rs0"
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for the mongodb profile}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       # The browser connects to the published frontend origin, while Spring sees

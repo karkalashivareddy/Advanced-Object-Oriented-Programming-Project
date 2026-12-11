@@ -12,7 +12,7 @@ Status: MongoDB is the active local Compose database. JPA/PostgreSQL adapters an
 | Node.js | 24 | Matches the frontend Dockerfile builder. |
 | Bash or PowerShell | any recent | For the helper scripts and exact commands below. |
 
-Maven is **not** required globally: `project/backend/mvnw` pins Maven `3.9.11` and is used by the Dockerfile and tests.
+Maven is **not** required globally on the host: `project/backend/mvnw` pins Maven `3.9.11` for local builds and tests. The backend Docker build uses the official Maven `3.10.2` / Temurin `21` builder image, so image builds do not download Maven through the wrapper at build time.
 
 ## 2. Local development with Compose
 
@@ -64,7 +64,7 @@ replica-set DNS name `mongo:27017` inside the Compose network.
 
 | Service | URL (verified defaults) | Notes |
 | --- | --- | --- |
-| Frontend SPA | <http://localhost:15173> | nginx container port 8080 → host `FRONTEND_PORT` |
+| Frontend SPA | <http://localhost:15173> | nginx container port 8080 â†’ host `FRONTEND_PORT` |
 | Backend API | <http://localhost:18080> | Spring profile `mongodb` |
 | Backend health | <http://localhost:18080/actuator/health> | Actuator endpoint is enabled |
 | Frontend health | <http://localhost:15173/healthz> | nginx static health file |
@@ -120,7 +120,7 @@ Backend configuration notes:
 - Seeded accounts (dev/demo only): `admin@lifelink.local`/`Admin@123!`, `bank@lifelink.local`/`Bank@123!`, `inventory@lifelink.local`/`Inventory@123!`, `hospital@lifelink.local`/`Hospital@123!`, `medical@lifelink.local`/`Medical@123!`, `donor@lifelink.local`/`Donor@123!`. Organizations: Central Blood Bank and LifeCare General Hospital.
 - CORS origins default to the backend application's `http://localhost:5173`, and Compose derives both loopback spellings from `FRONTEND_PORT` (verified default `http://localhost:15173,http://127.0.0.1:15173`). Override `CORS_ALLOWED_ORIGINS` explicitly for any other serving origin. Allowed methods: `GET, POST, PATCH, PUT, DELETE, OPTIONS`; allowed headers: `Authorization, Content-Type, X-Correlation-Id, Idempotency-Key, X-Organization-Id`; exposed header: `X-Correlation-Id`; `allowCredentials=false`.
 - MongoDB indexes are created by Spring Data auto-index creation. Legacy Flyway SQL migrations remain in source but are disabled in the active Mongo profile.
-- Version stack: Spring Boot `3.5.16`, Java `21` target, Maven Wrapper `3.9.11`, MongoDB `7.0.14`.
+- Version stack: Spring Boot `4.2.0`, Java `21` target, Maven Wrapper `3.9.11`, MongoDB `7.0.50`.
 
 ## 4. Recorded runtime evidence
 
@@ -145,17 +145,17 @@ These results do not imply production readiness or completed SQL removal.
 
 The Compose stack is a **development/demo** stack. Before any real deployment, all of the following must be addressed:
 
-- [ ] **TLS everywhere** — terminate TLS at a reverse proxy / load balancer, redirect HTTP → HTTPS, use HSTS. Never expose plain HTTP to users.
-- [ ] **Secrets management** — replace `.env` with injected secrets (Docker/Kubernetes secrets or a vault). Rotate the dev password and JWT key; never commit `.env`.
-- [ ] **Network segmentation** — remove the localhost `ports` block for `db`; put it on an internal network. Only the reverse proxy and backend should be reachable.
-- [ ] **Non-root enforcement** — both application images drop to unprivileged users (`app` UID 10001 for backend, `nginx` for frontend). Verify the orchestrator does not override this; add read-only root filesystems and dropped capabilities.
-- [ ] **Security headers** — add CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options`, and `Referrer-Policy` at the proxy; the dev nginx config is deliberately minimal.
-- [ ] **Backups and restore drills** — scheduled MongoDB backups with tested restores and a documented retention/HA policy; keep the verified PostgreSQL backup and volume as recovery artifacts.
-- [ ] **Observability** — structured logs, centralized shipping, metrics and alerting. The Compose healthcheck is only a liveness probe.
-- [ ] **Image supply chain** — pin image digests, scan images, sign them, and rebuild on base-image patches.
-- [ ] **Resource limits and scaling** — the `mem_limit`/`cpus` values are dev guards; set production requests/limits and graceful shutdown timeouts. The rate limiter and logout `jti` denylist are single-node only.
-- [ ] **Authentication / authorization** — the application enforces `/api/**`; nginx does not. Keep server-side method security and org scoping authoritative.
-- [ ] **Compliance / data protection** — review retention, encryption at rest, and audit logging with the security owner. Audit has no retention/tamper-evidence today.
+- [ ] **TLS everywhere** â€” terminate TLS at a reverse proxy / load balancer, redirect HTTP â†’ HTTPS, use HSTS. Never expose plain HTTP to users.
+- [ ] **Secrets management** â€” replace `.env` with injected secrets (Docker/Kubernetes secrets or a vault). Rotate the dev password and JWT key; never commit `.env`.
+- [ ] **Network segmentation** â€” remove the localhost `ports` block for `db`; put it on an internal network. Only the reverse proxy and backend should be reachable.
+- [ ] **Non-root enforcement** â€” both application images drop to unprivileged users (`app` UID 10001 for backend, `nginx` for frontend). Verify the orchestrator does not override this; add read-only root filesystems and dropped capabilities.
+- [ ] **Security headers** â€” add CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options`, and `Referrer-Policy` at the proxy; the dev nginx config is deliberately minimal.
+- [ ] **Backups and restore drills** â€” scheduled MongoDB backups with tested restores and a documented retention/HA policy; keep the verified PostgreSQL backup and volume as recovery artifacts.
+- [ ] **Observability** â€” structured logs, centralized shipping, metrics and alerting. The Compose healthcheck is only a liveness probe.
+- [ ] **Image supply chain** â€” pin image digests, scan images, sign them, and rebuild on base-image patches.
+- [ ] **Resource limits and scaling** â€” the `mem_limit`/`cpus` values are dev guards; set production requests/limits and graceful shutdown timeouts. The rate limiter and logout `jti` denylist are single-node only.
+- [ ] **Authentication / authorization** â€” the application enforces `/api/**`; nginx does not. Keep server-side method security and org scoping authoritative.
+- [ ] **Compliance / data protection** â€” review retention, encryption at rest, and audit logging with the security owner. Audit has no retention/tamper-evidence today.
 
 ## 6. Known limitations
 

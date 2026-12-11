@@ -2,7 +2,7 @@
 # Multi-stage build: Vite SPA built with Node 24, served by a small nginx runtime.
 # The nginx runtime listens on 8080 and runs entirely as the unprivileged `nginx` user.
 
-FROM node:24-alpine AS build
+FROM node:24.24.0-alpine3.24 AS build
 WORKDIR /app
 
 # Renaming/copying after npm ci would re-introduce host node_modules, so install
@@ -15,7 +15,7 @@ RUN npm ci \
  && npm run build \
  && test -d dist
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30.9-alpine3.24
 LABEL org.opencontainers.image.title="LifeLink frontend" \
       org.opencontainers.image.description="Built LifeLink SPA served by nginx"
 

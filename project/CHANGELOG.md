@@ -2,13 +2,16 @@
 
 All notable changes to the LifeLink project are documented here. Dates use ISO 8601.
 
-## 2026-12-11 — Release-readiness hardening (local, not yet pushed)
+## 2026-12-11 — Release-readiness hardening (main; verification in progress)
 
 - Renamed the advisory expiry-ordering implementation to `FefoStrategy` and synchronized current architecture/AOOP references.
 - Added FEFO ordering and eligibility regression tests.
 - Changed the default runtime profile to MongoDB and disabled demo seeding by default; H2 development mode now requires an explicit profile, while the local Compose stack can still opt into synthetic seed data.
-- Added a root-discoverable GitHub Actions workflow for backend verification, frontend tests/build/dependency audit, and pinned Trivy filesystem scanning. Hosted CI has not run because this branch has not been pushed.
-- Local results: frontend 57 tests passed, production build passed (with a large-chunk warning), backend full suite and FEFO tests recorded in [`docs/quality/TEST_RESULTS.md`](docs/quality/TEST_RESULTS.md). Release blockers remain listed in that report and the current audit.
+- Added a root GitHub Actions workflow for backend verification, frontend tests/build/dependency audit, Docker image builds/scans, SBOM generation, and test-report artifacts. The first hosted run found critical Spring Framework advisories and a Maven-wrapper download failure; current local changes upgrade to Spring Boot 4.2.0 and use the runner-provided Maven on Ubuntu 24.04. A clean hosted rerun remains pending.
+- The backend passes 156 tests on Spring Boot 4.2.0 with no failures, errors, or skips. Frontend verification remains at 57 passing tests, a passing production build, and zero high-or-critical npm advisories; the build has a large-chunk warning.
+- Updated MongoDB from 7.0.14 to 7.0.50 based on the official 7.0 release notes. Targeted Mongo/PostgreSQL regressions pass, including 50 competing inventory reservations with one successful claim.
+- Removed eager prefetching of authenticated dashboard and chart routes from the public landing experience. Limited Vitest worker count to two and enabled JUnit output to reduce local memory pressure and make CI test results downloadable.
+- Release blockers remain listed in [`docs/quality/TEST_RESULTS.md`](docs/quality/TEST_RESULTS.md) and the current audit; this is not a production-readiness claim.
 
 Status labels used below: **V** verified by an executed command/recorded probe ·
 **I** implemented but not runtime-verified · **N** not implemented ·

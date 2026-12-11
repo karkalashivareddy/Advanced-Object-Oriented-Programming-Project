@@ -2,16 +2,17 @@
 
 ## Local release-readiness verification — 11 December 2026
 
-Repository state at start: clean working tree on `feature/lifelink-bloodstream-experience`, HEAD `aebe401` (`origin/main`). The changes in this verification are local and have not been pushed; hosted CI has not run.
+Current repository state: `main` at `0e79cbe` plus an uncommitted Spring Boot 4.2 / MongoDB image and verification increment. The prior hosted CI run `48781602908` failed: Maven Wrapper distribution download failed on the runner and Trivy flagged Spring Framework CVEs inherited through Boot 3.5.16. This local increment addresses those findings; a new hosted run is pending. Historical records below retain their original dates and scope.
 
 | Area | Command | Result |
 | --- | --- | --- |
-| Backend suite | `project/backend: .\mvnw.cmd -B -ntp test` | **156 passed, 0 failures, 0 errors, 0 skips.** Includes the FEFO regressions and Mongo replica-set Testcontainers coverage. |
-| Frontend tests | `project/frontend: npm test -- --reporter=dot` | **57 passed across 11 files after the dependency update.** |
-| Frontend production build | `project/frontend: npm run build` | Passed after the dependency update; TypeScript build passed. Largest output chunks were 603.29 kB and 426.19 kB before gzip; Vite emitted its >500 kB chunk warning. |
-| Dependency audit | `project/frontend: npm audit --audit-level=high` | **0 vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
-| CI workflow | Review `.github/workflows/lifelink-ci.yml` | Installed in source; **not executed by GitHub** because no push occurred. |
-| Mongo runtime | Existing Compose services and integration test suite | Compose is configured to select MongoDB; the backend suite includes replica-set-backed Testcontainers tests. No clean-environment backup/restore was performed in this run. |
+| Backend suite | `project/backend: .\mvnw.cmd -B -ntp test` | **156 passed, 0 failures, 0 errors, 0 skips** on Spring Boot 4.2.0. |
+| Mongo/PostgreSQL regressions | Focused Testcontainers selection including inventory contention, transactions and PostgreSQL adapters | **27 passed, 0 failures, 0 errors, 0 skips** after MongoDB 7.0.50 pin and test context cleanup. |
+| Frontend tests | `project/frontend: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml` | **57 passed across 11 files**; JUnit report generated. Vitest worker count is capped at 2 to avoid unbounded local memory use. |
+| Frontend production build | `project/frontend: npm run build` | Passed after removing eager prefetch of authenticated dashboard/chart route chunks. Main chunk 602.47 kB raw / 190.95 kB gzip; chart chunk 426.19 kB raw / 122.82 kB gzip; Vite still warns above 500 kB. |
+| Frontend typecheck and dependency audit | `npm run typecheck`; `npm audit --audit-level=high` | Both passed; **0 npm vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
+| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48781602908` failed on the old Boot 3.5.16 baseline. The current Boot 4.2.0 / runner Maven fixes are local and require a fresh hosted run. |
+| Mongo runtime | Mongo replica-set Testcontainers | Core persistence, transaction and contention tests passed. No clean-environment backup/restore was performed. |
 | E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
 
 The final backend run is recorded in Surefire reports and `project/backend/target/release-verification.log` (ignored). This record does not claim production readiness.

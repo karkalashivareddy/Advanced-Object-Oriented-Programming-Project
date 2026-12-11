@@ -75,5 +75,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
     restoreMocks: true,
     clearMocks: true,
+    // Keep worker memory bounded on student laptops and small CI runners.
+    maxWorkers: 2,
   },
 });

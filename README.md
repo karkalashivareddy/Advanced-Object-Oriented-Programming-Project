@@ -8,6 +8,7 @@
 [![Student](https://img.shields.io/badge/Student-Karkala%20Shiva%20Reddy-2EA043?style=for-the-badge)](#)
 [![Student ID](https://img.shields.io/badge/ID-2520030105-8957E5?style=for-the-badge)](#)
 [![Status](https://img.shields.io/badge/Status-Release%20readiness%20in%20progress-C2414B?style=for-the-badge)](#)
+[![LifeLink CI](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/workflows/lifelink-ci.yml/badge.svg?branch=main)](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/workflows/lifelink-ci.yml)
 
 LifeLink coordinates donor profiles, donation screening, blood-unit inventory, hospital requests, allocation and reservation workflows, dispatch, notifications, audit records, and scoped analytics. The Java backend owns every business rule; the React client presents those verified workflows through a responsive web interface.
 
@@ -48,7 +49,7 @@ The domain path is **donor → donation → inventory → request → allocation
 
 The application is a modular Java monolith with a separate static web client:
 
-- **Java 21 / Spring Boot 3.5.16** owns entities, invariants, validation, transactions, authorization decisions, repository queries, and analytics calculations.
+- **Java 21 / Spring Boot 4.2.0** owns entities, invariants, validation, transactions, authorization decisions, repository queries, and analytics calculations.
 - **React 19 / TypeScript 5.9 / Vite 7** provides forms, tables, charts, role-aware navigation, loading and empty states, and reduced-motion support.
 - **MongoDB 7 replica set** is the active Docker Compose runtime. Legacy JPA/PostgreSQL adapters and dependencies remain in source and are not yet removed.
 - **REST `/api/v1`** is the client/server contract. Authenticated **SockJS/STOMP over `/ws`** invalidates notification caches; the REST inbox remains authoritative.
@@ -62,7 +63,7 @@ Java is the primary implementation language for the AOOP assessment. React/TypeS
 | Area | Selection |
 | :--- | :--- |
 | Backend language | Java 21 |
-| Backend framework | Spring Boot 3.5.16 — Web MVC, Security, Data MongoDB, Validation, WebSocket/STOMP, Actuator, springdoc OpenAPI |
+| Backend framework | Spring Boot 4.2.0 — Web MVC, Security, Data MongoDB, Validation, WebSocket/STOMP, Actuator, springdoc OpenAPI |
 | Frontend | React 19, TypeScript 5.9, Vite 7.3, React Router 7, TanStack Query 5, Recharts 3, SockJS + STOMP.js, lucide-react, self-hosted Fraunces/Geist/Geist Mono variable fonts |
 | Active database | MongoDB 7 `rs0` replica set via Docker Compose; local Compass port `27019` |
 | Legacy persistence | JPA/PostgreSQL adapters and Flyway files remain for migration compatibility; MongoDB is used by the Compose backend |
@@ -162,12 +163,12 @@ npm run test:e2e
 | Gate | Recorded result |
 | :--- | :--- |
 | Backend suite | 156 passed, 0 failures, 0 errors, 0 skips, including Mongo replica-set Testcontainers and FEFO regression tests. |
-| Frontend | 57 Vitest tests passed; `npm run build` and TypeScript build passed. Vite reports a 603.29 kB main JS chunk before gzip. |
+| Frontend | 57 Vitest tests passed; `npm run typecheck` and `npm run build` passed. Vitest runs with a two-worker cap and produced a JUnit report. Current main JS chunk is 602.47 kB raw / 190.95 kB gzip; Vite still warns above 500 kB. |
 | Dependency audit | `npm audit --audit-level=high`: 0 vulnerabilities after updating `websocket-driver` to 0.8.3. |
 | Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
 | Browser E2E | Historical evidence records 46 executions on Chrome and Edge; no Playwright run was executed during the 11 December hardening increment. |
 | Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
-| CI | Root workflow is installed in source with pinned actions; it has not run on GitHub because this branch has not been pushed. |
+| CI | Hosted baseline run `48781602908` failed on Boot 3.5.16 and wrapper download; local changes address those findings and add Docker image scanning/SBOM jobs. Hosted rerun of the current source is pending. |
 
 This is a locally verified academic/demo build with release hardening in progress. MongoDB is selected by the Compose runtime, but JPA/PostgreSQL adapters remain in the repository. The complete interactive business lifecycle, Mongo backup/restore, and production deployment remain unverified. No production, clinical, or legal-compliance claim is made.
 

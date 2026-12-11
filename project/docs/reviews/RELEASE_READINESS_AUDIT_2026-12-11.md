@@ -1,58 +1,58 @@
-# LifeLink Release Readiness Audit — 11 December 2026
+﻿# LifeLink Release Readiness Audit — 11 December 2026
 
-## Status
+## Decision
 
-**Release status: not release-ready.** This review records a local hardening increment, not a production certification. The academic/demo application has meaningful unit, integration, and browser evidence, but hosted CI, a complete operational E2E journey, backup/restore, full accessibility/performance assessment, and independent security/clinical/privacy review remain open.
+**Status: not staging- or production-ready.** The `main` branch contains the previously published baseline at `0e79cbe`; an additional local change set hardens the Spring/Mongo runtime and frontend loading behavior. The local backend and frontend gates have passed as recorded below, but the latest hosted CI is a failing baseline run, not a verification of the current local change set. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, image scanning/SBOM CI, and production operations. No clinical or legal compliance is claimed.
 
-## Baseline and preservation
+## Scope and preservation
 
-- Starting branch: `feature/lifelink-bloodstream-experience`.
-- Starting HEAD: `aebe401` (`Fix dependencies flagged by Trivy`), also `origin/main`.
-- Starting worktree: clean.
-- `LAB-WORK/` was not edited.
-- No Docker containers, images, or volumes were stopped, removed, or pruned. Other active projects shared this Docker host; the LifeLink compose definition also retains its legacy PostgreSQL recovery volume.
-- No credentials, production services, or external deployment targets were changed.
+- Current branch: `main`; current HEAD at audit: `0e79cbe` (`origin/main`). The current incremental changes are uncommitted.
+- The prior audit is preserved as [`RELEASE_READINESS_AUDIT_2026-12-11_INITIAL.md`](RELEASE_READINESS_AUDIT_2026-12-11_INITIAL.md); dated records are not rewritten to imply earlier verification.
+- `LAB-WORK/`, academic submissions, and the PostgreSQL recovery volume were preserved.
+- No unrelated Docker containers or volumes were stopped, deleted, or pruned, and no host cooling/power settings were changed. Resource cleanup was avoided because Docker is shared with other active projects.
+- No credentials or production services were changed.
 
-## Implemented and verified in this increment
+## Finding closure
 
-| Finding | Severity | Root cause | Correction | Evidence | Status |
-| --- | --- | --- | --- | --- | --- |
-| FEFO implementation was misspelled `FeefoStrategy` | Low | Internal class and documentation used an incorrect name | Renamed to `FefoStrategy`; updated current source references, UML, architecture, and AOOP mapping | `FefoStrategyTest`: 2 passed; full backend: 156 passed | Verified |
-| Plain startup silently selected H2 and seeded demo data | High for an unintended deployment | Base configuration defaulted to `dev` and demo seeding defaulted to true | MongoDB is now the default profile; demo seeding defaults false; local Compose opts in to synthetic demo data separately | Full backend suite passed; live existing runtime reports profile `mongodb` and actuator `UP` | Verified locally |
-| Vulnerable transitive WebSocket dependency | High | `package.json` forced `websocket-driver@0.8.1`, within the npm advisory range | Pinned override and lockfile to registry-confirmed `0.8.3` | `npm audit --audit-level=high`: 0 vulnerabilities; frontend 57 tests passed after the update | Verified |
-| CI YAML was only an undiscoverable template | Medium | Workflow lived only under `project/deployment/` | Added root `.github/workflows/lifelink-ci.yml`, pinned actions, read-only permissions, backend/frontend/security jobs; synchronized the template and CI guide | Source review only; branch has not been pushed | Implemented; hosted execution unverified |
+| Issue | Severity | Root cause | Correction | Evidence | Status |
+|---|---|---|---|---|---|
+| `FeefoStrategy` misspelling | Low | Internal class name used incorrect FEFO spelling | Renamed to `FefoStrategy`; synchronized current references | Included in backend full suite (156 tests) | Verified |
+| Default profile/demo seed risk | High if an unintended deployment used defaults | Base settings selected dev/H2 and enabled demo data | MongoDB is the default; seed default is false; local Compose explicitly enables synthetic seed | Backend suite; Compose Mongo configuration | Verified locally; not production deployment evidence |
+| Vulnerable WebSocket dependency | High | Lockfile resolved affected `websocket-driver` | Override and lockfile updated to 0.8.3 | npm audit last reported 0 high/critical advisories | Verified at recorded run |
+| Hosted CI backend failure | High | Runner wrapper download failed; old Boot 3.5 line inherited Spring Framework CVEs | Local changes migrate to Boot 4.2.0 and use runner Maven on Ubuntu 24.04 | Hosted run `48781602908` failed on old commit; current hosted rerun pending | Implemented locally, hosted verification blocked |
+| Stale architecture and verification claims | Medium | Reports described an older branch/SQL architecture as current | Current architecture and test summary corrected; original architecture/audit retained as historical copies | Documentation diff review | Verified by source review |
+| Eager protected-route prefetch | Medium | Public visits downloaded lazy dashboard and large chart routes | Removed eager prefetch; routes remain lazy | Frontend tests/build passed; main chunk 602.47 kB raw / 190.95 kB gzip | Verified locally; chunk-size warning remains |
 
-## Executed quality checks
+## Verification evidence
 
-| Check | Observed result |
-| --- | --- |
-| Backend full suite | `.\mvnw.cmd -B -ntp test`: 156 tests passed, 0 failures, 0 errors, 0 skipped (includes Testcontainers Mongo replica-set integration tests) |
-| FEFO regression tests | 2 passed, 0 failures/errors/skips; included in the 156-test final run |
-| Frontend Vitest | 57 tests across 11 files passed after dependency correction |
-| Frontend build/typecheck | `npm run build` passed after the final dependency correction; output contains a 603.29 kB main chunk warning |
-| Dependency scan | `npm audit --audit-level=high`: 0 vulnerabilities after the override update |
-| Existing local runtime | `GET /actuator/health` returned `UP`; backend profile was `mongodb`; Mongo container was healthy |
-| Git whitespace check | `git diff --check` passed; Git reports expected LF/CRLF normalization notices |
-| Hosted CI | Not run: no push occurred |
-| Playwright, cross-browser, axe, Lighthouse/Web Vitals | Not run in this increment |
+- Backend full suite on Spring Boot 4.2.0: **156 tests, 0 failures, 0 errors, 0 skipped**.
+- Focused Mongo replica-set and PostgreSQL regression suite after MongoDB 7.0.50 pin and PostgreSQL test-context cleanup: **27 tests, 0 failures, 0 errors, 0 skipped**; includes 50 competing reservations with one success.
+- Frontend Vitest: **57 tests / 11 files passed**. The route-prefetch change was followed by a frontend test run and production build.
+- Frontend build: passed. Main bundle 602.47 kB raw (190.95 kB gzip); chart bundle 426.19 kB raw (122.82 kB gzip). Vite warns about the main chunk size.
+- npm audit: last recorded **0 high/critical vulnerabilities** after `websocket-driver` fix; rerun for this final diff is pending.
+- `git diff --check`: passed before the last documentation-only edits; rerun is pending.
+- Hosted GitHub run `48781602908`: failed for the old Boot 3.5.16 baseline; not evidence about local Boot 4 changes.
+- Docker image builds, current hosted CI, backup/restore, full lifecycle E2E, full browser matrix, authenticated axe scan, Lighthouse/Web Vitals, penetration/load test, and independent clinical/legal reviews were not run in this increment.
 
-## Open release blockers and limitations
+See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md) for detailed dated results and scope. Do not infer that old historical browser evidence covers the current Mongo-backed complete operational workflow.
 
-1. **Full lifecycle verification remains incomplete.** There is no current database-backed Playwright journey that creates a donor, donation, screening, released inventory, hospital request, allocation, reservation, dispatch, and delivery, then verifies persistence, notification, audit, and analytics. Existing historical E2E results cover a narrower route/UI scope.
-2. **Backup and restore remain unproven.** No fresh-environment Mongo backup/restore and integrity check was executed. Existing PostgreSQL recovery data and volumes were preserved.
-3. **Persistence migration is not fully closed.** MongoDB is selected by Compose and has replica-set transaction integration coverage, but JPA/PostgreSQL adapters and dependencies remain in the repository. Do not treat the Mongo profile as proof that all business workflows have Mongo parity or that legacy SQL is removable.
-4. **Security assurance is partial.** The npm high-severity audit is clean, but no complete ASVS 5.0.0 assessment, penetration test, rate-limit/load test, or cross-tenant adversarial audit was performed in this increment.
-5. **Accessibility assurance is partial.** Historical axe evidence covers public landing/login/registration pages only. Authenticated routes, screen-reader workflows, all viewports, and formal WCAG 2.2 AA conformance are not verified here.
-6. **Performance remains open.** The production build reports a 603.29 kB main JS chunk and 426.19 kB chart chunk before gzip. No Lighthouse or field LCP/INP/CLS measurement was run.
-7. **CI and supply-chain gates are only installed in source.** Hosted GitHub execution has not occurred. Playwright, Docker image builds/scans, SBOM generation, and artifact publication are not configured in the current workflow.
-8. **Production operations are not configured.** No production cluster, TLS endpoint, centralized monitoring/alerting, managed database, restore objective, or operational incident exercise is present. DPDP legal obligations and clinical workflows require qualified external review; software tests cannot certify them.
+## Release blockers
 
-## Host resource and Docker handling
+1. No complete real MongoDB-backed browser journey currently proves donor registration through screening, inventory release, verified emergency request, allocation, reservation, dispatch, delivery, notification, audit, and persisted analytics.
+2. Mongo backup and restore into a clean environment plus data-integrity verification are not demonstrated.
+3. MongoDB and legacy JPA/PostgreSQL adapters/dependencies coexist. Complete route parity and a versioned production index/schema migration plan remain open; auto-index creation is enabled in the active Mongo profile.
+4. The active compatibility behavior is conservative/advisory; qualified clinical review, screening policy approval, and crossmatch remain external prerequisites. The educational RBC matrix is not a clinical allocation engine.
+5. No complete ASVS 5.0/API Top 10 verification, authenticated-route authorization matrix, cross-tenant adversarial assessment, or penetration test was completed.
+6. Historical axe results cover selected public routes only. WCAG 2.2 AA across authenticated workflows, browser/viewport matrix, keyboard and screen-reader workflows remains unverified.
+7. Performance is not measured with Lighthouse or field Web Vitals. Main bundle still triggers Vite's >500 kB warning.
+8. Current CI does not yet build/scan Docker images, produce an SBOM, or publish test reports/artifacts; the Boot 4 current source has not yet passed hosted CI.
+9. No production HA Mongo service, TLS endpoint, central monitoring/alerting, managed secrets, restore objective or incident exercise is configured.
+10. DPDP obligations and clinical workflows require qualified legal/privacy/clinical assessment. Technical checks cannot certify those outcomes.
 
-The Docker host contained many active containers for LifeLink and other projects. A read-only sample observed approximately 2 GiB free of 15.7 GiB after the test run; LifeLink backend/frontend/Mongo were healthy, while Mongo CPU varied during integration tests. No resource cleanup or operating-system power/fan/thermal settings were changed because ownership and workload dependencies for the other containers were not established. Coordinate with each workload owner before stopping anything. Avoid Docker prune commands while recovery volumes are in use.
+## Host resource handling
 
-## Release decision
+The audit workers observed a shared Docker host with unrelated active services and constrained free RAM. Container/image/cache pruning or host thermal/power changes were therefore intentionally avoided. The existing Compose stack and recovery data remain intact. Any cleanup should be scoped to verified LifeLink-only resources after confirming no active worker depends on them.
 
-This branch is a **locally verified academic/demo build with release-hardening changes**, not a staging or production release. Do not publish it as clinically validated, legally compliant, production-ready, or fully release-ready until the open gates above are closed and the hosted workflow passes.
+## Release classification
 
-Detailed local and historical test records are in [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md). CI scope is in [`../deployment/CI.md`](../deployment/CI.md).
+At most, the evidence supports an **academic/demo hardening increment under local verification**. It does not support staging readiness, production readiness, clinical validation, legal compliance, or a “10/10” rating. Reconsider release status only after the blockers are resolved, current hosted gates pass, and the resulting main commit is independently reviewed.

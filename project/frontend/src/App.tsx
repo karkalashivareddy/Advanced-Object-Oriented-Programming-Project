@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '@/lib/auth';
@@ -35,29 +35,6 @@ const OrganizationsAdminPage = lazy(async () => ({ default: (await import('@/pag
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/app/ProfilePage')).ProfilePage }));
 const DesignKitPage = lazy(async () => ({ default: (await import('@/pages/public/DesignKitPage')).DesignKitPage }));
 
-const routeChunks = [
-  () => import('@/pages/app/DashboardPage'),
-  () => import('@/pages/app/InventoryPage'),
-  () => import('@/pages/app/DonorsPage'),
-  () => import('@/pages/app/DonationsPage'),
-  () => import('@/pages/app/RequestsPage'),
-  () => import('@/pages/app/AnalyticsPage'),
-];
-
-/** Warm likely next routes during idle time without changing navigation behaviour. */
-function useRoutePrefetch(): void {
-  useEffect(() => {
-    const warm = () => routeChunks.forEach((load) => void load());
-    const idle = window.requestIdleCallback;
-    if (typeof idle === 'function') {
-      const handle = idle(warm, { timeout: 1800 });
-      return () => window.cancelIdleCallback?.(handle);
-    }
-    const handle = window.setTimeout(warm, 1200);
-    return () => window.clearTimeout(handle);
-  }, []);
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -73,7 +50,6 @@ function AppRoutes() {
   const publicTransition = !location.pathname.startsWith('/app');
   useScrollRestoration();
   useMotionVisibility();
-  useRoutePrefetch();
 
   const routes = (
     <Routes>

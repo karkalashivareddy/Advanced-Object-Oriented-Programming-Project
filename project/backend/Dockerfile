@@ -2,22 +2,17 @@
 # Multi-stage build for the LifeLink Spring Boot backend.
 # The host JDK (e.g. Java 25) is irrelevant: we always compile and run on Java 21.
 
-ARG JAVA_VERSION=21
-
-FROM eclipse-temurin:${JAVA_VERSION}-jdk AS build
+FROM maven:3.10.2-eclipse-temurin-21-noble AS build
 WORKDIR /workspace
 
-# Maven wrapper is committed by the backend engineer; no global Maven needed.
-COPY mvnw pom.xml ./
-COPY .mvn ./.mvn
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
+COPY pom.xml ./
 
 COPY src ./src
-RUN ./mvnw -B -DskipTests -DskipITs package \
+RUN mvn -B -ntp -DskipTests -DskipITs package \
  && cp "$(find target -maxdepth 1 -type f -name '*.jar' \
         ! -name '*sources*' ! -name '*javadoc*' | head -n 1)" /workspace/app.jar
 
-FROM eclipse-temurin:${JAVA_VERSION}-jre-alpine
+FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24
 LABEL org.opencontainers.image.title="LifeLink backend" \
       org.opencontainers.image.description="Spring Boot API (Java 21 runtime)"
 

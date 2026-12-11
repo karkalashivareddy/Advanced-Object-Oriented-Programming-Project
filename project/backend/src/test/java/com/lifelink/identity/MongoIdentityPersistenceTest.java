@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.data.mongo.DataMongoTest;
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -41,11 +41,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class MongoIdentityPersistenceTest {
 
     @Container
-    static final MongoDBContainer mongo = new MongoDBContainer("mongo:7.0.14");
+    static final MongoDBContainer mongo = new MongoDBContainer("mongo:7.0.50");
 
     @DynamicPropertySource
     static void mongoProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.data.mongodb.uri", mongo::getReplicaSetUrl);
+        registry.add("spring.mongodb.uri", mongo::getReplicaSetUrl);
     }
 
     @Autowired private UserRepository userRepository;
