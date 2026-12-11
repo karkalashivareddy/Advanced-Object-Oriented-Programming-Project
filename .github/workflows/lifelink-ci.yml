@@ -77,7 +77,7 @@ jobs:
   container:
     name: Build and scan container images
     runs-on: ubuntu-24.04
-    needs: [backend, frontend, security]
+    needs: [backend, frontend, security, e2e]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -161,3 +161,90 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+
+  e2e:
+    name: MongoDB-backed browser verification (Chromium)
+    runs-on: ubuntu-24.04
+    needs: [backend, frontend]
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download backend artifact verified by Maven
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-verified-jar
+          path: project/backend/ci-artifact
+      - name: Set up Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: project/frontend/package-lock.json
+      - name: Install locked frontend dependencies and Chromium
+        working-directory: project/frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Start isolated MongoDB and run real API browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          stack_name="lifelink-e2e-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          compose=(docker compose --project-name "$stack_name" --file project/docker/docker-compose.yml --file project/docker/docker-compose.e2e.yml --env-file project/docker/.env)
+          cleanup() {
+            "${compose[@]}" down --volumes --remove-orphans || true
+            rm -f project/docker/.env project/docker/docker-compose.e2e.yml
+          }
+          trap cleanup EXIT
+
+          cat > project/docker/.env <<'EOF'
+          MONGO_ROOT_USERNAME=lifelink_admin
+          MONGO_ROOT_PASSWORD=lifelink-ci-root-only
+          MONGO_APP_USERNAME=lifelink_app
+          MONGO_APP_PASSWORD=lifelink-ci-app-only
+          MONGO_PORT=27019
+          BACKEND_PORT=18080
+          FRONTEND_PORT=15173
+          SEED_DEMO_DATA=true
+          JWT_SECRET=lifelink-ci-only-signing-secret-not-for-any-deployment-0000000000000000000000000000000000000000000000000000000000000000
+          EOF
+
+          cat > project/docker/docker-compose.e2e.yml <<'EOF'
+          services:
+            backend:
+              image: lifelink/backend:e2e
+              build:
+                context: ../backend
+                dockerfile: Dockerfile
+                target: runtime-prebuilt
+                args:
+                  APP_JAR: ci-artifact/lifelink-backend-1.0.0.jar
+          EOF
+
+          if ! "${compose[@]}" up --detach --build --wait mongo backend; then
+            "${compose[@]}" logs mongo backend
+            exit 1
+          fi
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail http://127.0.0.1:18080/actuator/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 3
+          done
+          if [[ "$ready" != true ]]; then
+            "${compose[@]}" logs mongo backend
+            exit 1
+          fi
+
+          npm --prefix project/frontend run test:e2e -- --project=chromium
+      - name: Publish browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lifelink-chromium-e2e-evidence
+          path: |
+            project/frontend/test-results/
+            project/docs/evidence/PLAYWRIGHT_RESULTS.json
+            project/docs/evidence/screenshots/*.png
+          if-no-files-found: ignore

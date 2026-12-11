@@ -27,16 +27,18 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
-  projects: [
-    {
-      name: 'chrome',
-      use: { channel: 'chrome', viewport: { width: 1440, height: 900 } },
-    },
-    {
-      name: 'edge',
-      use: { channel: 'msedge', viewport: { width: 1440, height: 900 } },
-    },
-  ],
+  projects: process.env.CI
+    ? [{ name: 'chromium', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } }]
+    : [
+        {
+          name: 'chrome',
+          use: { channel: 'chrome', viewport: { width: 1440, height: 900 } },
+        },
+        {
+          name: 'edge',
+          use: { channel: 'msedge', viewport: { width: 1440, height: 900 } },
+        },
+      ],
   webServer: {
     command: `npm run dev -- --host 127.0.0.1 --port ${PORT} --strictPort`,
     // The dev server proxies /api to the running backend. Override for other ports.

@@ -4,6 +4,8 @@
 
 **Status: academic/demo CI gates green; not staging- or production-ready.** Current `main` is `b21eea7` (`b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`). Hosted run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) passed backend `verify` (156 tests), frontend checks (57 tests), filesystem scan, both runtime image builds/scans, and report/JAR/SBOM artifact uploads. CI reuses the tested backend JAR instead of resolving dependencies a second time for the image build. Earlier Alpine findings and Maven Central rate limiting were fixed and reverified. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, and production operations. No clinical or legal compliance is claimed.
 
+The follow-up branch `release/lifelink-readiness-2026-12` adds a Chromium Playwright job against a disposable MongoDB-backed demo runtime using the JAR verified by the backend job. Its hosted result is pending; this audit does not count the new browser gate as passed until the PR run completes.
+
 ## Scope and preservation
 
 - Current branch: `main`; refreshed remote `main` and local `HEAD` both resolve to `b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`; the worktree was clean before this documentation correction.

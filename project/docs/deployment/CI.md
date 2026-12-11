@@ -10,8 +10,9 @@ The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/wo
 | Frontend | Node 24; `npm ci`, `npm audit --audit-level=high`, TypeScript check, two-worker Vitest with JUnit report, production build |
 | Containers | Builds backend/frontend images, fails on unfixed Critical/High Trivy findings, generates CycloneDX SBOM artifacts |
 | Security | SHA-pinned Trivy action and pinned scanner version scan repository files, dependencies, secrets, and configuration; Critical/High findings fail the job |
+| Browser integration | Starts an isolated MongoDB replica set and Mongo-backed backend with synthetic demo identities; runs the existing Playwright route, interaction, and public axe checks on Chromium; uploads browser evidence and removes only that run's Compose project and volume |
 
-Third-party actions are pinned to commit SHAs. Workflow permissions are read-only. The workflow does not run Playwright, Firefox/WebKit, authenticated-route axe checks, backup/restore, or a full Mongo-backed donor-to-delivery E2E journey. Those remain release gates.
+Third-party actions are pinned to commit SHAs. Workflow permissions are read-only. This branch adds a Chromium Playwright job against an isolated MongoDB-backed runtime; the new hosted run must pass before that coverage is treated as verified. It does not prove Firefox/WebKit behavior, a full authenticated-route axe audit, backup/restore, or the complete donor-to-delivery business lifecycle. Those remain release gates.
 
 ## Local verification
 

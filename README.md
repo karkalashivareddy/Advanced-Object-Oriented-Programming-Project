@@ -166,7 +166,7 @@ npm run test:e2e
 | Frontend | 57 Vitest tests passed; `npm run typecheck` and `npm run build` passed. Vitest runs with a two-worker cap and produced a JUnit report. Current main JS chunk is 602.47 kB raw / 190.95 kB gzip; Vite still warns above 500 kB. |
 | Dependency audit | `npm audit --audit-level=high`: 0 vulnerabilities after updating `websocket-driver` to 0.8.3. |
 | Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
-| Browser E2E | Historical evidence records 46 executions on Chrome and Edge; no Playwright run was executed during the 11 December hardening increment. |
+| Browser E2E | Historical evidence records 46 executions on Chrome and Edge. This branch adds a Chromium Playwright job against an isolated MongoDB-backed runtime; its hosted result is pending. The full donor-to-delivery business lifecycle is still untested in browser automation. |
 | Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
 | CI | Latest verified run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) on `main` passed backend, frontend, filesystem scan, both image builds/scans, and artifact publication. |
 
