@@ -2,16 +2,16 @@
 
 ## Local release-readiness verification — 11 December 2026
 
-Current repository state: `main` at `1394576` plus an uncommitted container hardening follow-up. Hosted run `48793318130` passed backend `verify`, frontend checks, Trivy filesystem scan, and both image builds, then stopped at the backend image scan: 12 High Alpine OS package findings were present in the pinned runtime base (zero findings in `app.jar`). The latest source applies `apk upgrade --no-cache` in both final images to bring in fixed Alpine packages; a fresh image scan is pending. An earlier run `48792345905` exposed Maven Central 429 from concurrent Maven/Trivy dependency resolution; the current job graph/cache/offline-scan fix has since passed in `48793318130`.
+Current repository state: `main` at `abb8efe` plus documentation closeout. Hosted run `48794439037` passed all four jobs: backend Maven `verify` (156 tests, 0 failures/errors/skips), frontend dependency audit/typecheck/Vitest (57 tests)/production build, Trivy filesystem scan, and Docker builds plus Critical/High Trivy scans of both runtime images. Backend and frontend CycloneDX SBOMs were generated and uploaded as artifact `lifelink-image-sboms` (artifact ID `16528310243`, 29,095 bytes). An earlier image scan found 12 High Alpine package findings; `apk upgrade --no-cache` in each runtime stage fixed the image gate without suppressing findings. An earlier Maven Central 429 caused by concurrent Maven/Trivy resolution was fixed by job ordering/cache/offline scanning. Historical records below retain their original dates and scope.
 
 | Area | Command | Result |
 | --- | --- | --- |
-| Backend suite | `project/backend: .\mvnw.cmd -B -ntp test` | **156 passed, 0 failures, 0 errors, 0 skips** on Spring Boot 4.2.0. |
+| Backend suite | `project/backend: .\mvnw.cmd -B -ntp test`; hosted `mvn -B -ntp verify` | **156 passed, 0 failures, 0 errors, 0 skips** on Spring Boot 4.2.0; hosted `verify` passed. |
 | Mongo/PostgreSQL regressions | Focused Testcontainers selection including inventory contention, transactions and PostgreSQL adapters | **27 passed, 0 failures, 0 errors, 0 skips** after MongoDB 7.0.50 pin and test context cleanup. |
 | Frontend tests | `project/frontend: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml` | **57 passed across 11 files**; JUnit report generated. Vitest worker count is capped at 2 to avoid unbounded local memory use. |
 | Frontend production build | `project/frontend: npm run build` | Passed after removing eager prefetch of authenticated dashboard/chart route chunks. Main chunk 602.47 kB raw / 190.95 kB gzip; chart chunk 426.19 kB raw / 122.82 kB gzip; Vite still warns above 500 kB. |
 | Frontend typecheck and dependency audit | `npm run typecheck`; `npm audit --audit-level=high` | Both passed; **0 npm vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
-| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48793318130`: backend verify, frontend, filesystem scan, and image builds passed; backend image scan found 12 High Alpine OS package CVEs and halted before remaining image/SBOM checks. Latest Dockerfile package-update fix awaits a new scan. |
+| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48794439037`: all four jobs passed, including both image scans and SBOM publication. |
 | Mongo runtime | Mongo replica-set Testcontainers | Core persistence, transaction and contention tests passed. No clean-environment backup/restore was performed. |
 | E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
 

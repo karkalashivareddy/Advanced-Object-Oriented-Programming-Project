@@ -1,7 +1,7 @@
 # LifeLink Deployment & Local Development Guide
 
-Date: 2 December 2026
-Status: MongoDB is the active local Compose database. JPA/PostgreSQL adapters and dependencies are still present in source and the migration is not complete. The authenticated Mongo replica set, backend, and frontend have been verified healthy; backend login succeeds with PostgreSQL stopped. Synthetic operational collections are populated. Browser E2E passed 46 runs against the Mongo API; Mongo backup/restore and the full interactive donation-to-delivery workflow remain unverified.
+Updated: 11 December 2026
+Status: MongoDB is the active local Compose database. JPA/PostgreSQL adapters and dependencies are still present in source and the migration is not complete. The 2 December runtime health/login probe and 46 Chrome/Edge E2E executions are historical evidence, not a repeat after the Spring Boot 4.2.0 migration. Hosted CI run `48794439037` verifies backend tests, frontend, and image build/scanning, but Mongo backup/restore and the full interactive donation-to-delivery workflow remain unverified.
 
 ## 1. Prerequisites
 

@@ -1,6 +1,6 @@
 # Continuous Integration
 
-The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). GitHub discovers it at the repository root. Run `48793318130` passed backend verification, frontend checks, filesystem scan, and both Docker image builds. The backend image scan identified 12 High Alpine OS package findings and correctly stopped before publishing its SBOM. Both runtime Dockerfiles now apply Alpine package upgrades; rerun image scanning to verify closure. The preceding Maven Central 429 was resolved by sequencing Trivy after Maven and restoring the Maven cache.
+The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). Hosted run [`48794439037`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48794439037) passed backend `verify`, frontend checks, filesystem scan, both runtime image scans, and both CycloneDX SBOM artifact uploads. The earlier 12 High Alpine package findings were closed by updating packages in each final image; no scanner finding was suppressed. The earlier Maven Central 429 was resolved by sequencing Maven/Trivy and restoring Maven's cache.
 
 ## Current jobs
 
