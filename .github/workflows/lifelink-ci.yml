@@ -34,6 +34,12 @@ jobs:
           name: backend-test-reports
           path: project/backend/target/surefire-reports/*.xml
           if-no-files-found: ignore
+      - name: Publish verified backend application JAR
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-verified-jar
+          path: project/backend/target/lifelink-backend-1.0.0.jar
+          if-no-files-found: error
 
   frontend:
     name: Frontend checks (Node 24)
@@ -75,8 +81,13 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download verified backend JAR
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: backend-verified-jar
+          path: project/backend/ci-artifact
       - name: Build backend image
-        run: docker build --pull -t lifelink/backend:ci -f project/backend/Dockerfile project/backend
+        run: docker build --pull --target runtime-prebuilt --build-arg APP_JAR=ci-artifact/lifelink-backend-1.0.0.jar -t lifelink/backend:ci -f project/backend/Dockerfile project/backend
       - name: Build frontend image
         run: docker build --pull -t lifelink/frontend:ci -f project/frontend/Dockerfile project/frontend
       - name: Scan backend image for critical and high findings
