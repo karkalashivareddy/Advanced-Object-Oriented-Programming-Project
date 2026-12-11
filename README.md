@@ -7,7 +7,7 @@
 [![Course](https://img.shields.io/badge/Course-Advanced%20Object--Oriented%20Programming-1F6FEB?style=for-the-badge)](#)
 [![Student](https://img.shields.io/badge/Student-Karkala%20Shiva%20Reddy-2EA043?style=for-the-badge)](#)
 [![Student ID](https://img.shields.io/badge/ID-2520030105-8957E5?style=for-the-badge)](#)
-[![Status](https://img.shields.io/badge/Status-Local%20demo%20verified-16865B?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-Release%20readiness%20in%20progress-C2414B?style=for-the-badge)](#)
 
 LifeLink coordinates donor profiles, donation screening, blood-unit inventory, hospital requests, allocation and reservation workflows, dispatch, notifications, audit records, and scoped analytics. The Java backend owns every business rule; the React client presents those verified workflows through a responsive web interface.
 
@@ -35,8 +35,8 @@ LifeLink coordinates donor profiles, donation screening, blood-unit inventory, h
 | **Subject** | Advanced Object-Oriented Programming |
 | **Project title** | LifeLink — Blood Bank Coordination Platform |
 | **Repository** | [Advanced-Object-Oriented-Programming-Project](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project) |
-| **Implementation status** | Implemented and verified locally |
-| **Last reviewed** | 27 November 2026 |
+| **Implementation status** | Academic/demo build; release readiness in progress |
+| **Last reviewed** | 11 December 2026 |
 
 The abstract submission form also lists additional team members and administrative fields. Those fields remain in the corrected abstract source; any roster discrepancy requires human confirmation and is not silently changed here.
 
@@ -161,19 +161,17 @@ npm run test:e2e
 
 | Gate | Recorded result |
 | :--- | :--- |
-| Backend suite | Full suite rerun after the seed fixture repair: 154 passed, 0 failures/errors/skips; focused Mongo/API integration tests: 22 passed. |
-| Mongo runtime | Compose backend uses the `mongodb` profile; health and synthetic admin login succeeded with the PostgreSQL container stopped. |
-| Mongo seed | Compass-visible collections include 22 users, 17 donor profiles, 10 units, 2 emergency requests, 1 appointment, 1 reservation, 1 delivered dispatch, and 2 storage locations. |
-| Browser E2E | 46 Playwright executions passed on Chrome and Edge against the Mongo-backed API. |
-| Frontend unit suite | 57 tests passed; strict TypeScript typecheck and Vite production build passed. |
-| Browser tests | 46 Playwright executions passed across Chrome and Edge, including authentication, bounded server-side search, role workflows, mobile focus behaviour, overflow checks, STOMP plus REST polling, forced colors, reduced motion, and accessibility scans. |
-| UI audit | 45 runs passed with 0 console errors, 0 warnings, 0 failed requests, and CLS below 0.05 at five viewports. |
-| Accessibility | Axe WCAG A/AA checks reported zero violations on audited public and workspace routes. This is route-level evidence, not full conformance. |
-| Local stack | MongoDB, backend, and frontend Compose containers are healthy after rebuilding the backend with the current seed; PostgreSQL is stopped and its existing volume is retained. |
+| Backend suite | 156 passed, 0 failures, 0 errors, 0 skips, including Mongo replica-set Testcontainers and FEFO regression tests. |
+| Frontend | 57 Vitest tests passed; `npm run build` and TypeScript build passed. Vite reports a 603.29 kB main JS chunk before gzip. |
+| Dependency audit | `npm audit --audit-level=high`: 0 vulnerabilities after updating `websocket-driver` to 0.8.3. |
+| Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
+| Browser E2E | Historical evidence records 46 executions on Chrome and Edge; no Playwright run was executed during the 11 December hardening increment. |
+| Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
+| CI | Root workflow is installed in source with pinned actions; it has not run on GitHub because this branch has not been pushed. |
 
-This is an in-progress persistence cutover, not a claim that SQL dependencies, JPA mappings, or all legacy adapters have been deleted. The full interactive business lifecycle via browser and Mongo backup/restore remain unverified.
+This is a locally verified academic/demo build with release hardening in progress. MongoDB is selected by the Compose runtime, but JPA/PostgreSQL adapters remain in the repository. The complete interactive business lifecycle, Mongo backup/restore, and production deployment remain unverified. No production, clinical, or legal-compliance claim is made.
 
-Full commands, evidence links, and limitations are in [test results](project/docs/quality/TEST_RESULTS.md) and the [final design/motion report](project/frontend/docs/FINAL_REPORT.md). Lighthouse was not run because it is not installed and adding it would exceed the approved dependency set.
+Full commands, dated evidence, and limitations are in the [test results](project/docs/quality/TEST_RESULTS.md), the [release-readiness audit](project/docs/reviews/RELEASE_READINESS_AUDIT_2026-12-11.md), and the [CI guide](project/docs/deployment/CI.md).
 
 ---
 
@@ -191,6 +189,8 @@ Full commands, evidence links, and limitations are in [test results](project/doc
 - [User guide](project/docs/user-guide/USER_GUIDE.md)
 - [Deployment guide](project/docs/deployment/DEPLOYMENT_GUIDE.md)
 - [Test results](project/docs/quality/TEST_RESULTS.md)
+- [Release-readiness audit](project/docs/reviews/RELEASE_READINESS_AUDIT_2026-12-11.md)
+- [CI workflow guide](project/docs/deployment/CI.md)
 - [Known limitations](project/docs/quality/KNOWN_LIMITATIONS.md)
 - [Product and engineering research](project/docs/reviews/LIFELINK_PRODUCT_AND_ENGINEERING_RESEARCH.md)
 - [Full repository audit](project/docs/reviews/LIFELINK_FULL_REPOSITORY_AUDIT.md)

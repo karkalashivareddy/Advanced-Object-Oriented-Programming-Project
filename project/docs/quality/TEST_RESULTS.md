@@ -1,6 +1,22 @@
 # LifeLink Verified Test Results
 
-## Current MongoDB cutover verification — 2 December 2026
+## Local release-readiness verification — 11 December 2026
+
+Repository state at start: clean working tree on `feature/lifelink-bloodstream-experience`, HEAD `aebe401` (`origin/main`). The changes in this verification are local and have not been pushed; hosted CI has not run.
+
+| Area | Command | Result |
+| --- | --- | --- |
+| Backend suite | `project/backend: .\mvnw.cmd -B -ntp test` | **156 passed, 0 failures, 0 errors, 0 skips.** Includes the FEFO regressions and Mongo replica-set Testcontainers coverage. |
+| Frontend tests | `project/frontend: npm test -- --reporter=dot` | **57 passed across 11 files after the dependency update.** |
+| Frontend production build | `project/frontend: npm run build` | Passed after the dependency update; TypeScript build passed. Largest output chunks were 603.29 kB and 426.19 kB before gzip; Vite emitted its >500 kB chunk warning. |
+| Dependency audit | `project/frontend: npm audit --audit-level=high` | **0 vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
+| CI workflow | Review `.github/workflows/lifelink-ci.yml` | Installed in source; **not executed by GitHub** because no push occurred. |
+| Mongo runtime | Existing Compose services and integration test suite | Compose is configured to select MongoDB; the backend suite includes replica-set-backed Testcontainers tests. No clean-environment backup/restore was performed in this run. |
+| E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
+
+The final backend run is recorded in Surefire reports and `project/backend/target/release-verification.log` (ignored). This record does not claim production readiness.
+
+## Historical MongoDB cutover verification — 2 December 2026
 
 Branch `feature/lifelink-bloodstream-experience`, base HEAD `860ff0f`;
 implementation remains uncommitted. PostgreSQL is stopped, the existing

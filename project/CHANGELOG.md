@@ -2,11 +2,19 @@
 
 All notable changes to the LifeLink project are documented here. Dates use ISO 8601.
 
+## 2026-12-11 — Release-readiness hardening (local, not yet pushed)
+
+- Renamed the advisory expiry-ordering implementation to `FefoStrategy` and synchronized current architecture/AOOP references.
+- Added FEFO ordering and eligibility regression tests.
+- Changed the default runtime profile to MongoDB and disabled demo seeding by default; H2 development mode now requires an explicit profile, while the local Compose stack can still opt into synthetic seed data.
+- Added a root-discoverable GitHub Actions workflow for backend verification, frontend tests/build/dependency audit, and pinned Trivy filesystem scanning. Hosted CI has not run because this branch has not been pushed.
+- Local results: frontend 57 tests passed, production build passed (with a large-chunk warning), backend full suite and FEFO tests recorded in [`docs/quality/TEST_RESULTS.md`](docs/quality/TEST_RESULTS.md). Release blockers remain listed in that report and the current audit.
+
 Status labels used below: **V** verified by an executed command/recorded probe ·
 **I** implemented but not runtime-verified · **N** not implemented ·
 **B** blocked by environment or edit scope. No production-readiness claim.
 
-> **Current verification — 27 November 2026:** the 24 November figures in the
+> **Historical verification — 27 November 2026:** the 24 November figures in the
 > first entry below are historical. Current gates are backend **135 tests run,
 > 0 failures, 0 errors, 8 skipped** (Docker-dependent PostgreSQL Testcontainers);
 > frontend **54 tests in 11 files**, typecheck and production build passed;
@@ -109,7 +117,7 @@ B: CI execution. The second independent review is complete (`PASS WITH RESIDUALS
 
 - Spring Boot `3.5.16` / Java `21` backend with twelve flat `com.lifelink.<module>` packages, JPA entities, role/permission security, tenant scoping, and Flyway migrations `V1`–`V4` (`V5` added in the final audit-fix batch).
 - V4 schema additions: `idempotency_records` with `(scope, key)` uniqueness and request fingerprints, a sparse one-active-reservation-per-unit slot, and portable status/date CHECK constraints; V5 adds persistent `token_version`.
-- Implemented allocation strategy and specification classes (`AllocationStrategy`, `FeefoStrategy`, `CompatibilitySpecification`, `StrictSameGroupSpecification`, `ConfiguredCompatibilitySpecification`) plus DTO records and API envelopes.
+- Implemented allocation strategy and specification classes (`AllocationStrategy`, `FefoStrategy`, `CompatibilitySpecification`, `StrictSameGroupSpecification`, `ConfiguredCompatibilitySpecification`) plus DTO records and API envelopes.
 - Auth hardening: JWT `jti` + `token_version` revocation, rotating refresh tokens with replay detection, BCrypt hashes, persisted failed-login lockout, in-memory auth rate limiting returning `429 RATE_LIMITED`, and fail-fast `JWT_SECRET` in every non-test profile.
 - Organization scoping via validated `X-Organization-Id` (`TenantAccessService`), including org-scoped user and audit endpoints; frontend organization switcher invalidates cached queries.
 - Idempotency for allocation confirmation, reservation creation, and dispatch creation: identical replay returns the original response, divergent payload returns `409`, header/body key mismatch returns `400`, and lock/integrity races map to `409 CONCURRENCY_CONFLICT`.

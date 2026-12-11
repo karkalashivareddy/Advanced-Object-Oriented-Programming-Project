@@ -1,4 +1,6 @@
-# LifeLink Implementation Plan — MongoDB Cutover
+# Historical LifeLink Implementation Plan — MongoDB Cutover
+
+> Snapshot updated 2 December 2026. Current verified state and remaining release gates are tracked in [`RELEASE_READINESS_AUDIT_2026-12-11.md`](RELEASE_READINESS_AUDIT_2026-12-11.md).
 
 **Status:** Runtime cut over to MongoDB; source-level SQL removal and final acceptance remain. Updated 2 December 2026.
 **Guiding constraint:** Start MongoDB with a fresh deterministic synthetic dataset; historical PostgreSQL conversion is not required by the revised instructions. Preserve the verified PostgreSQL backup and existing volume as recovery artifacts outside the new MongoDB runtime.

@@ -1,5 +1,7 @@
 # LifeLink Master Engineering Audit — Baseline
 
+> Historical baseline dated 2 December 2026. This audit predates subsequent MongoDB runtime verification and hardening. The current release decision and verification are in [`RELEASE_READINESS_AUDIT_2026-12-11.md`](RELEASE_READINESS_AUDIT_2026-12-11.md).
+
 **Audit date:** 2026-12-02
 **Branch:** `feature/lifelink-bloodstream-experience`
 **HEAD:** `860ff0f` (`docs: add professional animated READMEs`)

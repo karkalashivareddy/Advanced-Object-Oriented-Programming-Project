@@ -1,4 +1,6 @@
-# Current-State Engineering and Design Audit — LifeLink
+# Historical Current-State Engineering and Design Audit — LifeLink
+
+> Historical snapshot dated 24 November 2026. It predates the MongoDB runtime cutover and is superseded for current release status by [`RELEASE_READINESS_AUDIT_2026-12-11.md`](RELEASE_READINESS_AUDIT_2026-12-11.md). Findings and test counts below must be read in their original date and branch context.
 
 **Date:** 24 November 2026
 **Branch:** `feature/lifelink-bloodstream-experience`
