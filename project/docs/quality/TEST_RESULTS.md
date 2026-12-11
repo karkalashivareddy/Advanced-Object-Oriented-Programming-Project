@@ -17,6 +17,10 @@ Current repository state at this verification: `main` at `b21eea717306c0aa3edcb1
 
 The final backend run is recorded in Surefire reports and `project/backend/target/release-verification.log` (ignored). This record does not claim production readiness.
 
+## Follow-up fresh-Mongo runtime verification — 11 December 2026
+
+The release-hardening branch added a Chromium Playwright job that starts the MongoDB replica-set and backend from the verified application JAR, with synthetic demo data in its unique CI volume. The first run failed during Spring initialization because Boot 4 SQL auto-configuration exclusions still named Boot 3 classes; Hibernate tried to validate SQL tables in the Mongo-only profile. The profile now excludes the Boot 4 JDBC, Hibernate, JPA repository, and Flyway auto-configuration classes. Hosted run [`48807936821`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48807936821) passed all five workflow jobs at commit `74db171aa44e84430ad1575adb56a013e11b6cf2`: backend (156 tests), frontend (57 tests), Trivy filesystem, fresh MongoDB/Chromium (23 tests in 45.3 seconds), and backend/frontend image builds and scans with artifact publication. This verifies clean Mongo-profile startup and the existing route/authentication/interaction/public axe checks; it is not the complete donor-to-delivery lifecycle, full authenticated accessibility audit, restore test, or production evidence.
+
 ## Historical MongoDB cutover verification — 2 December 2026
 
 Branch `feature/lifelink-bloodstream-experience`, base HEAD `860ff0f`;

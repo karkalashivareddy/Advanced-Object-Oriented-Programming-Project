@@ -4,7 +4,7 @@
 
 **Status: academic/demo CI gates green; not staging- or production-ready.** Current `main` is `b21eea7` (`b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`). Hosted run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) passed backend `verify` (156 tests), frontend checks (57 tests), filesystem scan, both runtime image builds/scans, and report/JAR/SBOM artifact uploads. CI reuses the tested backend JAR instead of resolving dependencies a second time for the image build. Earlier Alpine findings and Maven Central rate limiting were fixed and reverified. Core release gaps remain: full database-backed end-to-end lifecycle, clean-environment backup/restore, complete security and tenant adversarial review, full authenticated-route accessibility, performance measurements, and production operations. No clinical or legal compliance is claimed.
 
-The follow-up branch `release/lifelink-readiness-2026-12` adds a Chromium Playwright job against a disposable MongoDB-backed demo runtime using the JAR verified by the backend job. Its hosted result is pending; this audit does not count the new browser gate as passed until the PR run completes.
+The follow-up branch `release/lifelink-readiness-2026-12` adds a Chromium Playwright job against a disposable MongoDB-backed demo runtime using the JAR verified by the backend job. Run [`48807936821`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48807936821) passed all five workflow jobs at `74db171aa44e84430ad1575adb56a013e11b6cf2`, including 23 Chromium tests in 45.3 seconds.
 
 ## Scope and preservation
 
@@ -19,6 +19,7 @@ The follow-up branch `release/lifelink-readiness-2026-12` adds a Chromium Playwr
 | Issue | Severity | Root cause | Correction | Evidence | Status |
 |---|---|---|---|---|---|
 | `FeefoStrategy` misspelling | Low | Internal class name used incorrect FEFO spelling | Renamed to `FefoStrategy`; synchronized current references | Included in backend full suite (156 tests) | Verified |
+| Mongo profile starts SQL persistence on clean Boot 4 deployment | High (P1) | Mongo profile excluded Boot 3 auto-configuration class names, so Boot 4 still initialized Hibernate and failed validation because SQL tables did not exist | Updated exclusions to Boot 4 JDBC, Hibernate, JPA repository, and Flyway auto-configuration package names | Fresh Mongo replica-set startup plus 23 real-API Chromium tests in hosted run `48807936821` | Verified |
 | Default profile/demo seed risk | High if an unintended deployment used defaults | Base settings selected dev/H2 and enabled demo data | MongoDB is the default; seed default is false; local Compose explicitly enables synthetic seed | Backend suite; Compose Mongo configuration | Verified locally; not production deployment evidence |
 | Vulnerable WebSocket dependency | High | Lockfile resolved affected `websocket-driver` | Override and lockfile updated to 0.8.3 | npm audit last reported 0 high/critical advisories | Verified at recorded run |
 | Hosted CI backend/security failures | High | Old wrapper download failure/CVEs, followed by Maven Central 429 from concurrent POM resolution | Upgraded to Boot 4.2.0; runner Maven; ordered Trivy after backend with a restored Maven cache and offline POM resolution | Hosted run `48794439037`: backend and filesystem scan pass | Verified |
@@ -34,14 +35,15 @@ The follow-up branch `release/lifelink-readiness-2026-12` adds a Chromium Playwr
 - npm audit: **0 vulnerabilities** after `websocket-driver` fix; rerun passed in this increment.
 - `git diff --check`: passed after implementation changes; documentation closeout receives a final check before commit.
 - Hosted GitHub run `48799298033`: backend, frontend, filesystem scan, image build/scans, and report/JAR/SBOM uploads all passed. Earlier runs identified fixable Alpine packages, concurrent Maven Central rate-limiting, and redundant Docker Maven resolution; each root cause has a passing regression run.
-- GitHub repository dashboard: description/topics updated; Dependabot vulnerability alerts enabled. Secret scanning and push protection are enabled. Dependabot security-update PR automation remains disabled to honor the direct-to-`main`, no-PR instruction.
+- Follow-up hosted run [`48807936821`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48807936821): all five workflow jobs passed at `74db171aa44e84430ad1575adb56a013e11b6cf2`. The new isolated clean-database check exposed the Boot 4/Mongo SQL auto-configuration defect; after correcting it, 23 Playwright tests passed in Chromium against fresh MongoDB, and container scans/artifact publication also passed.
+- GitHub repository dashboard: description/topics updated; Dependabot vulnerability alerts enabled. Secret scanning and push protection are enabled. Dependabot security-update PR automation remains disabled; vulnerability alerts remain available for manual review.
 - Local Docker image builds were avoided to reduce load on the shared laptop; hosted image builds/scans passed. Backup/restore, full lifecycle E2E, full browser matrix, authenticated axe scan, Lighthouse/Web Vitals, penetration/load test, and independent clinical/legal reviews were not run in this increment.
 
 See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md) for detailed dated results and scope. Do not infer that old historical browser evidence covers the current Mongo-backed complete operational workflow.
 
 ## Release blockers
 
-1. No complete real MongoDB-backed browser journey currently proves donor registration through screening, inventory release, verified emergency request, allocation, reservation, dispatch, delivery, notification, audit, and persisted analytics.
+1. Browser CI now verifies 23 existing public/authenticated workflows against fresh MongoDB, but no complete browser journey proves donor registration through screening, inventory release, verified emergency request, allocation, reservation, dispatch, delivery, notification, audit, and persisted analytics.
 2. Mongo backup and restore into a clean environment plus data-integrity verification are not demonstrated.
 3. MongoDB and legacy JPA/PostgreSQL adapters/dependencies coexist. Complete route parity and a versioned production index/schema migration plan remain open; auto-index creation is enabled in the active Mongo profile.
 4. The active compatibility behavior is conservative/advisory; qualified clinical review, screening policy approval, and crossmatch remain external prerequisites. The educational RBC matrix is not a clinical allocation engine.
