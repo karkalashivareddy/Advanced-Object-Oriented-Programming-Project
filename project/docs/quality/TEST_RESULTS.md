@@ -2,7 +2,7 @@
 
 ## Local release-readiness verification — 11 December 2026
 
-Current repository state: `main` at `7f257ed` plus a pending CI-contention follow-up. Hosted run `48792345905` passed the frontend job but failed backend Maven and Trivy filesystem scanning because both jobs concurrently fetched transitive Spring POMs and Maven Central returned HTTP 429 with `Retry-After: 1800`; the container job was skipped. The workflow follow-up sequences security after backend and restores Maven's cache before an offline Trivy dependency scan. Historical records below retain their original dates and scope.
+Current repository state: `main` at `1394576` plus an uncommitted container hardening follow-up. Hosted run `48793318130` passed backend `verify`, frontend checks, Trivy filesystem scan, and both image builds, then stopped at the backend image scan: 12 High Alpine OS package findings were present in the pinned runtime base (zero findings in `app.jar`). The latest source applies `apk upgrade --no-cache` in both final images to bring in fixed Alpine packages; a fresh image scan is pending. An earlier run `48792345905` exposed Maven Central 429 from concurrent Maven/Trivy dependency resolution; the current job graph/cache/offline-scan fix has since passed in `48793318130`.
 
 | Area | Command | Result |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Current repository state: `main` at `7f257ed` plus a pending CI-contention follo
 | Frontend tests | `project/frontend: npm test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml` | **57 passed across 11 files**; JUnit report generated. Vitest worker count is capped at 2 to avoid unbounded local memory use. |
 | Frontend production build | `project/frontend: npm run build` | Passed after removing eager prefetch of authenticated dashboard/chart route chunks. Main chunk 602.47 kB raw / 190.95 kB gzip; chart chunk 426.19 kB raw / 122.82 kB gzip; Vite still warns above 500 kB. |
 | Frontend typecheck and dependency audit | `npm run typecheck`; `npm audit --audit-level=high` | Both passed; **0 npm vulnerabilities** after updating the `websocket-driver` override and lockfile to 0.8.3. |
-| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48792345905`: frontend passed; backend and Trivy were rate-limited by concurrent Maven Central POM resolution; container job skipped. The job-order/cache follow-up is pending hosted verification. |
+| CI workflow | `.github/workflows/lifelink-ci.yml` | Hosted run `48793318130`: backend verify, frontend, filesystem scan, and image builds passed; backend image scan found 12 High Alpine OS package CVEs and halted before remaining image/SBOM checks. Latest Dockerfile package-update fix awaits a new scan. |
 | Mongo runtime | Mongo replica-set Testcontainers | Core persistence, transaction and contention tests passed. No clean-environment backup/restore was performed. |
 | E2E/browser/accessibility | Existing records only | No browser E2E, Firefox/WebKit, or authenticated-route axe run was executed in this verification. Historical evidence below remains scoped to its recorded date and environment. |
 

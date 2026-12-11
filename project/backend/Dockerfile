@@ -16,6 +16,9 @@ FROM eclipse-temurin:21.0.13.1_2-jre-alpine-3.24
 LABEL org.opencontainers.image.title="LifeLink backend" \
       org.opencontainers.image.description="Spring Boot API (Java 21 runtime)"
 
+# Keep the pinned Java runtime but apply currently available Alpine security fixes.
+RUN apk upgrade --no-cache
+
 # Unprivileged, fixed UID/GID. No shell-based root processes at runtime.
 RUN addgroup -S -g 10001 app \
  && adduser -S -u 10001 -G app app

@@ -1,6 +1,6 @@
 # Continuous Integration
 
-The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). GitHub discovers it at the repository root. Hosted run `48792345905` passed frontend and failed the backend/Trivy jobs because they concurrently fetched Spring POMs and Maven Central returned HTTP 429. The workflow now sequences the Trivy job after backend verification, restores its Maven cache, and uses Trivy offline dependency resolution. Hosted verification of this correction is pending.
+The active workflow is [`.github/workflows/lifelink-ci.yml`](../../../.github/workflows/lifelink-ci.yml). GitHub discovers it at the repository root. Run `48793318130` passed backend verification, frontend checks, filesystem scan, and both Docker image builds. The backend image scan identified 12 High Alpine OS package findings and correctly stopped before publishing its SBOM. Both runtime Dockerfiles now apply Alpine package upgrades; rerun image scanning to verify closure. The preceding Maven Central 429 was resolved by sequencing Trivy after Maven and restoring the Maven cache.
 
 ## Current jobs
 

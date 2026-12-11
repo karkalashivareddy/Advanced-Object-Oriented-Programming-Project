@@ -19,6 +19,9 @@ FROM nginx:1.30.9-alpine3.24
 LABEL org.opencontainers.image.title="LifeLink frontend" \
       org.opencontainers.image.description="Built LifeLink SPA served by nginx"
 
+# Keep the pinned nginx runtime while applying current Alpine package fixes.
+RUN apk upgrade --no-cache
+
 # Write a complete nginx config so we can drop root privileges: temp paths,
 # pid file and the listen port are all usable by a non-root user.
 RUN printf '%s\n' \

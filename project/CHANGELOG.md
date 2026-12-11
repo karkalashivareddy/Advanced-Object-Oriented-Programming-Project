@@ -11,6 +11,7 @@ All notable changes to the LifeLink project are documented here. Dates use ISO 8
 - The backend passes 156 tests on Spring Boot 4.2.0 with no failures, errors, or skips. Frontend verification remains at 57 passing tests, a passing production build, and zero high-or-critical npm advisories; the build has a large-chunk warning.
 - Updated MongoDB from 7.0.14 to 7.0.50 based on the official 7.0 release notes. Targeted Mongo/PostgreSQL regressions pass, including 50 competing inventory reservations with one successful claim.
 - Removed eager prefetching of authenticated dashboard and chart routes from the public landing experience. Limited Vitest worker count to two and enabled JUnit output to reduce local memory pressure and make CI test results downloadable.
+- Updated the pinned Temurin and nginx runtime layers with Alpine security package upgrades after hosted Trivy found 12 High base-OS findings. The refreshed image scan is pending and no finding is ignored.
 - Release blockers remain listed in [`docs/quality/TEST_RESULTS.md`](docs/quality/TEST_RESULTS.md) and the current audit; this is not a production-readiness claim.
 
 Status labels used below: **V** verified by an executed command/recorded probe ·
