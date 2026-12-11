@@ -10,10 +10,10 @@ import org.springframework.stereotype.Component;
 
 /** First-Expiry-First-Out advisory ordering with explicit rejection reasons. */
 @Component
-public class FeefoStrategy implements AllocationStrategy {
+public class FefoStrategy implements AllocationStrategy {
     private final CompatibilitySpecification specification;
 
-    public FeefoStrategy(CompatibilitySpecification specification) {
+    public FefoStrategy(CompatibilitySpecification specification) {
         this.specification = specification;
     }
 

@@ -2,7 +2,8 @@ spring:
   application:
     name: lifelink
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
+    # MongoDB is the operational runtime. Select the H2 dev profile explicitly.
+    active: ${SPRING_PROFILES_ACTIVE:mongodb}
   datasource:
     url: ${DATABASE_URL:jdbc:h2:mem:lifelink;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DEFAULT_NULL_ORDERING=HIGH}
     username: ${DATABASE_USER:sa}
@@ -49,7 +50,7 @@ security:
 
 lifelink:
   seed:
-    enabled: ${SEED_DEMO_DATA:true}
+    enabled: ${SEED_DEMO_DATA:false}
   allocation:
     rule-version: "1.0-local-conservative"
     compatibility-mode: STRICT_SAME_GROUP

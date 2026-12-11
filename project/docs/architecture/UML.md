@@ -207,7 +207,7 @@ classDiagram
         <<interface>>
         +evaluate(AllocationContext, List~BloodUnit~) List~AllocationCandidate~
     }
-    class FeefoStrategy {
+    class FefoStrategy {
         -CompatibilitySpecification specification
     }
     class CompatibilitySpecification {
@@ -243,11 +243,11 @@ classDiagram
     User "1" -- "*" Notification
     User "1" -- "*" AuditEvent : actor (actorId)
 
-    AllocationStrategy <|.. FeefoStrategy
+    AllocationStrategy <|.. FefoStrategy
     CompatibilitySpecification <|.. StrictSameGroupSpecification
     CompatibilitySpecification <|.. ConfiguredCompatibilitySpecification
-    FeefoStrategy --> CompatibilitySpecification : uses
-    FeefoStrategy ..> AllocationContext : evaluates
+    FefoStrategy --> CompatibilitySpecification : uses
+    FefoStrategy ..> AllocationContext : evaluates
 ```
 
 `IdempotencyRecord` is the `V4__integrity_and_idempotency.sql` table used by
@@ -256,7 +256,7 @@ fingerprint and original serialized response are stored with the claim.
 
 Allocation uses the real Strategy/Specification classes shown below; there is no
 `BloodUnitFactory`/`DonationUnitFactory` — approved-unit creation lives in
-`DonationService`. `FeefoStrategy` orders candidates first-expiry-first-out and uses a
+`DonationService`. `FefoStrategy` orders candidates first-expiry-first-out and uses a
 `CompatibilitySpecification` for blood-group matching. The default implementation is
 `StrictSameGroupSpecification`; `ConfiguredCompatibilitySpecification` is an optional
 rule set enabled by `lifelink.allocation.compatibility-mode=CONFIGURED`. All advisory
@@ -287,7 +287,7 @@ sequenceDiagram
     H->>API: POST /api/v1/allocations/suggestions {requestId}
     API->>SVC: suggest(requestId)
     SVC->>DB: read organization-scoped AVAILABLE units
-    SVC->>SVC: FeefoStrategy + CompatibilitySpecification score/rank
+    SVC->>SVC: FefoStrategy + CompatibilitySpecification score/rank
     SVC-->>H: advisory candidates with rejection reasons (no writes, no locks)
 
     H->>API: POST /api/v1/allocations/confirm (+ Idempotency-Key)
@@ -393,7 +393,7 @@ flowchart TD
     C -- no --> Z[409 INVALID_STATE_TRANSITION]
     C -- yes --> E[POST /allocations/suggestions requestId]
     E --> F[Query AVAILABLE units matching group, component, scope]
-    F --> G[FeefoStrategy ranks by expiry; CompatibilitySpecification checks groups]
+    F --> G[FefoStrategy ranks by expiry; CompatibilitySpecification checks groups]
     G --> H[Return advisory candidates — no writes, no locks]
     H --> I{Staff accepts candidates?}
     I -- no --> J[Request remains APPROVED]

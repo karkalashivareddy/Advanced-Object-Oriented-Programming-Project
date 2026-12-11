@@ -26,10 +26,10 @@ Current executed gate results are recorded in [`../quality/TEST_RESULTS.md`](../
 | Records and DTOs | `common/ApiResponse.java`, `PageResponse.java`, `ErrorResponse.java`; `allocation/AllocationContext.java`, `AllocationCandidate.java`; module `dto/*Dtos.java`; `donor/dto/NearbyDonorView.java` | Compact immutable carriers with boundary validation and value equality | `identity/ControllerValidationTest.java`, API integration assertions |
 | Inheritance | `common/BaseEntity.java` → persisted aggregates; `common/exception/LifeLinkException.java` → typed exception hierarchy | Shares `publicId`, timestamps, optimistic version, and error metadata without duplication | `integration/SchemaAndApiIntegrationTest.java`, `concurrency/ConcurrencyExceptionMappingTest.java` |
 | Abstraction | Spring Data repositories; `AllocationStrategy`, `CompatibilitySpecification`, `NotificationChannel` | Services depend on contracts rather than concrete persistence or policy classes | Mockito-based service/security tests and `allocation/CompatibilitySpecificationSelectionTest.java` |
-| Polymorphism | `FeefoStrategy`; `StrictSameGroupSpecification`, `ConfiguredCompatibilitySpecification`; `InAppNotificationChannel`, `UnconfiguredProviderChannel` | Same call site, selectable behaviour | `CompatibilitySpecificationSelectionTest.java`, integration workflow tests |
+| Polymorphism | `FefoStrategy`; `StrictSameGroupSpecification`, `ConfiguredCompatibilitySpecification`; `InAppNotificationChannel`, `UnconfiguredProviderChannel` | Same call site, selectable behaviour | `CompatibilitySpecificationSelectionTest.java`, integration workflow tests |
 | Generics and collections | `ApiResponse<T>`, `PageResponse<T>`, `PageResponse.from(Page<E>, Function<E,T>)`; immutable `Set.copyOf(...)` and `List.copyOf(...)` snapshots | Type-safe envelopes and defensive copies | API tests and `identity/JwtServiceTest.java` |
 | Enums and finite state | `BloodGroup`, `ComponentType`, nested unit/request/reservation/dispatch/donation statuses, `Role`, `Permission` | Exact contract literals and legal-state modelling | Domain, validation, and integration tests |
-| Lambdas and streams | `FeefoStrategy.evaluate`, deterministic sorted unit locks in allocation confirmation, `PageResponse.from` | Declarative ranking/mapping; deterministic lock order avoids deadlock | `PostgresIdempotencyConcurrencyTest.java`, `SchemaAndApiIntegrationTest.java` |
+| Lambdas and streams | `FefoStrategy.evaluate`, deterministic sorted unit locks in allocation confirmation, `PageResponse.from` | Declarative ranking/mapping; deterministic lock order avoids deadlock | `PostgresIdempotencyConcurrencyTest.java`, `SchemaAndApiIntegrationTest.java` |
 | `Optional` | Repository lookups force explicit absence decisions | Missing records become documented 404/no-op outcomes | Integration tests |
 | Exceptions | `ErrorCode`, typed hierarchy, `GlobalExceptionHandler`, `ErrorResponse` | Stable 400/401/403/404/409/429/500 bodies without leaking SQL or stack traces | `ConcurrencyExceptionMappingTest.java`, `ControllerValidationTest.java` |
 
@@ -37,7 +37,7 @@ Current executed gate results are recorded in [`../quality/TEST_RESULTS.md`](../
 
 | Pattern | Classes | Demonstrated behaviour |
 | --- | --- | --- |
-| Strategy | `AllocationStrategy` / `FeefoStrategy` | Advisory ranking selects compatible units by rejection count, expiry, then id. |
+| Strategy | `AllocationStrategy` / `FefoStrategy` | Advisory ranking selects compatible units by rejection count, expiry, then id. |
 | Specification | `CompatibilitySpecification` / strict and configured implementations | A named predicate encapsulates blood-group compatibility; the configured implementation is selected by property. |
 | Repository | Spring Data interfaces; pessimistic-lock finders such as `BloodUnitRepository.findByIdForUpdate` | SQL and row-locking intent stay behind collection-like contracts. |
 | DTO / assembler boundary | `PageResponse.from(...)`, DTO records, privacy-limited `NearbyDonorView` | Entities do not leak directly; nearby search deliberately omits identity, contact, and coordinates. |

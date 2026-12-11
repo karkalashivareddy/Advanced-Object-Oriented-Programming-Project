@@ -51,7 +51,7 @@ The backend keeps the approved layered package structure: `identity`, `donor`, `
 - `BloodUnit` and `EmergencyRequest` expose guarded transitions rather than public setters.
 - `GeoPoint` is an immutable validated value object with Haversine and conservative bounding-box behaviour.
 - `ApiResponse<T>`, `PageResponse<T>`, DTO records, and `NearbyDonorView` keep representations explicit and privacy-limited.
-- Strategy (`AllocationStrategy`/`FeefoStrategy`), Specification (`CompatibilitySpecification` implementations), Repository, DTO, Idempotency Key, and a narrow transactional-outbox observer are implemented.
+- Strategy (`AllocationStrategy`/`FefoStrategy`), Specification (`CompatibilitySpecification` implementations), Repository, DTO, Idempotency Key, and a narrow transactional-outbox observer are implemented.
 - No `BloodUnitFactory`, generic event bus, ArchUnit suite, Spring Modulith verification, typed IDs, or framework-free domain layer is present; earlier planned documents were already corrected.
 
 Full class-by-class evidence is in [`AOOP_IMPLEMENTATION_MAP.md`](AOOP_IMPLEMENTATION_MAP.md).

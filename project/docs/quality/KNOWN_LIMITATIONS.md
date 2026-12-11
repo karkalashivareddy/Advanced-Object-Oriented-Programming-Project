@@ -160,7 +160,7 @@ Items describe residual limitations even where the related feature is Verified.
 30. **Framework-coupled domain.** (I) Entities carry JPA annotations; there is no
     framework-free domain layer, ArchUnit suite, or reflection test asserting
     `final` classes / no setters.
-31. **Narrow design patterns.** (I) Real `AllocationStrategy`, `FeefoStrategy`,
+31. **Narrow design patterns.** (I) Real `AllocationStrategy`, `FefoStrategy`,
     and specification classes exist, but there is no `BloodUnitFactory`, no
     Template Method hierarchy, and no generic observer bus beyond the outbox.
 32. **Historical docs superseded.** (I) The proposal and initial audit are

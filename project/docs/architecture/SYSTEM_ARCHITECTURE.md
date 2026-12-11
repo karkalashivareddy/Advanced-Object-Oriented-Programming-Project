@@ -57,7 +57,7 @@ DTO, and configuration classes live together rather than in `api`/`application`/
 | `donor` | Donor profiles, consents, appointments, donations and screening | `DonorService`, `DonationService`, `ScreeningRecord`, `Appointment` | `/donors*`, `/donations*` |
 | `inventory` | Blood unit lifecycle, movements, alerts, stock queries | `InventoryService`, `BloodUnit`, `InventoryMovement`, `StorageLocation` | `/inventory*` |
 | `emergency` | Emergency requests and request events | `EmergencyRequestService`, `EmergencyRequest`, `RequestEvent` | `/emergency-requests*` |
-| `allocation` | Advisory candidate scoring and confirmation orchestration | `AllocationService`, `FeefoStrategy`, `StrictSameGroupSpecification`, `CompatibilitySpecification`, `AllocationCandidate` | `/allocations/*` |
+| `allocation` | Advisory candidate scoring and confirmation orchestration | `AllocationService`, `FefoStrategy`, `StrictSameGroupSpecification`, `CompatibilitySpecification`, `AllocationCandidate` | `/allocations/*` |
 | `reservation` | Reservation lifecycle, unit holds, idempotency claims | `ReservationService`, `Reservation`, `ReservationService.Idempotency` | `/reservations*` |
 | `dispatch` | Dispatch lifecycle from confirmed reservation | `DispatchService`, `Dispatch` | `/dispatches*` |
 | `notification` | Inbox, STOMP config, outbox processing, channels | `NotificationService`, `OutboxEvent`, `StompAuthenticationInterceptor`, `WebSocketConfig` | `/notifications*`, `/ws` |
