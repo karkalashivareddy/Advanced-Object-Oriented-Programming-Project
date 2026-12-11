@@ -97,6 +97,7 @@ test('reduced motion removes decorative animation without hiding content', async
   await expect(page.locator('.lifeline-path__trace').first()).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.cell-field__cell').first()).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.reveal').first()).toHaveCSS('opacity', '1');
+  await expect(page.locator('.reveal').first()).toHaveCSS('transition-duration', '0s');
   await expect(
     page.getByText(
       'Nearby donor discovery is an operational assistance feature. Final donor eligibility, blood compatibility and clinical decisions require authorized clinical verification.',

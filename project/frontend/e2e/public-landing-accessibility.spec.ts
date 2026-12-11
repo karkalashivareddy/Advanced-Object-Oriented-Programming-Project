@@ -4,6 +4,9 @@ import { expect, test } from '@playwright/test';
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test('redesigned landing page has no axe WCAG A/AA violations', async ({ page }, testInfo) => {
+  // Keep contrast checks deterministic and inspect the final readable state,
+  // not intermediate colors blended during the decorative reveal transitions.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const result = await new AxeBuilder({ page }).withTags(wcagTags).analyze();

@@ -1684,7 +1684,7 @@ textarea:focus {
   }
 
   .reveal[data-visible='true'] {
-    transition: opacity 120ms linear;
+    transition: none;
   }
 
   .magnetic,
