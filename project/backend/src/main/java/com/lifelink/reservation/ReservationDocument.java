@@ -7,9 +7,17 @@ import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "reservations")
+@CompoundIndexes({
+        @CompoundIndex(name = "ix_reservation_org_status_expiry",
+                def = "{'organizationId': 1, 'status': 1, 'expiresAt': 1, '_id': 1}"),
+        @CompoundIndex(name = "ix_reservation_org_status_confirmed",
+                def = "{'organizationId': 1, 'status': 1, 'confirmedAt': 1, '_id': 1}")
+})
 class ReservationDocument {
     @Id private Long id;
     private String publicId;

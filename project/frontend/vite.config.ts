@@ -67,6 +67,21 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const dependency = id.split('node_modules/')[1]?.replace(/\\/g, '/');
+          if (!dependency) return undefined;
+          if (/^(motion|motion-dom|motion-utils)\//.test(dependency)) return 'vendor-motion';
+          if (/^(react|react-dom|scheduler)\//.test(dependency)) return 'vendor-react';
+          if (/^(react-router|react-router-dom)\//.test(dependency)) return 'vendor-router';
+          if (/^@tanstack\/react-query\//.test(dependency)) return 'vendor-query';
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

@@ -1,12 +1,98 @@
 # Known Limitations
 
-Date: 27 November 2026. Status: current for the implemented local/demo system on
-`feature/lifelink-bloodstream-experience`, including the uncommitted **THE
-LIFELINK** redesign increment. This is the authoritative limitation list.
-Supporting runs are in [`TEST_RESULTS.md`](TEST_RESULTS.md), the current audit in
-[`../reviews/LIFELINK_FULL_REPOSITORY_AUDIT.md`](../reviews/LIFELINK_FULL_REPOSITORY_AUDIT.md),
-and raw probe results in [`../evidence/`](../evidence/). **No production-readiness
-claim is made.**
+Current-state index: 12 December 2026. Historical dated findings below are
+preserved. The later **Current release verification follow-up** is authoritative
+when it supersedes earlier same-day reports of Docker, authentication, browser,
+test, or recovery failures. The working tree remains uncommitted on
+`release/lifelink-readiness-2026-12`; hosted CI for these changes has not run.
+**No production-readiness claim is made.**
+
+## Current runtime corrections — 12 December 2026
+
+- The active Docker Compose backend uses the `mongodb` Spring profile. In that
+  profile, logout revocations use `MongoAccessTokenRevocationStore` and
+  authentication/donor-discovery throttling use `MongoRateLimitStore`, sharing
+  state through MongoDB for instances connected to that database. In-memory
+  stores remain for non-Mongo profiles and direct test constructors. Older
+  statements below that describe the active Mongo runtime as process-local are
+  superseded.
+- This wiring does not establish production suitability by itself. Database
+  availability, credentials, TTL index creation, replica-set topology,
+  monitoring, retention and recovery still need deployment-specific verification.
+- Emergency-request, reservation and dispatch listings now use bounded,
+  database-side filters and pagination. Regression coverage was added for MongoDB
+  and legacy JPA adapters where applicable.
+- User listing now also validates allowed sort fields, caps page size, rejects
+  offsets above 100,000 and limits search text to 100 characters. The focused
+  `UserServiceScopingTest` and `ControllerValidationTest` run passed 13 tests
+  after this change.
+- MongoDB backup and restore scripts and a runbook were added. A disposable clean
+  MongoDB restore drill verified two synthetic records and expected indexes. The
+  application was not started against the restored database, so end-to-end
+  recovery remains unverified.
+- Current local verification: the last full backend `mvn verify` passed 168
+  tests with 0 failures, errors or skips before the final user-list bounds
+  change; its two focused test classes then passed 13 tests after that change.
+  Frontend Vitest passed 59 tests in 14 files after the final motion removal,
+  and typecheck plus production build passed. Playwright ran 50 executions across
+  Chrome and Edge: 40 passed and 10 failed before authenticated pages loaded,
+  with the login request left pending. During that run MongoDB logged write
+  conflicts and heartbeat read timeouts. A later direct Docker browser smoke
+  loaded landing and login with HTTP 200, no browser errors, and no transition or
+  progress selectors. The backend health endpoint took 9.7 seconds; a real admin
+  sign-in received no response within 45 seconds. Treat authenticated E2E as
+  failed. The run record is
+  [`PLAYWRIGHT_RUNTIME_FAILURES_2026-12-12.md`](../evidence/PLAYWRIGHT_RUNTIME_FAILURES_2026-12-12.md).
+- The red route-progress/wipe transition and the separate crimson top
+  scroll-progress line were removed from the frontend source and latest
+  production build. The rebuilt `index.html` was copied into only the LifeLink
+  frontend container and its SHA-256 matched the local build. A direct Docker
+  Chrome check loaded `/` and `/login`, found zero route-progress/wipe/scroll
+  selectors, and saw zero page errors. The static crimson LifeLink brand curve
+  remains. Dockerfile reproducibility is still open.
+- CI currently has no source-level SAST job and no authenticated-route axe gate.
+  The Trivy filesystem/container scans and public-page axe checks do not replace
+  those checks. Add both before treating security/accessibility CI as complete.
+
+## Current release verification follow-up — 12 December 2026
+
+This dated section supersedes earlier same-day failure notes above when they
+conflict. Verification was performed on the uncommitted working tree; current
+hosted CI is therefore still pending.
+
+- Backend: Java 21 Maven `verify` completed with 177 tests, 0 failures, 0 errors,
+  and 0 skips after the deep-page-offset guard was added. The three list test
+  classes also passed 8/8 in a targeted run.
+- Frontend: 59/59 Vitest tests passed across 14 files; typecheck and production
+  build passed. The source-built frontend and backend release images passed
+  health/runtime checks. The active local LifeLink frontend/backend containers
+  were updated to those image builds; MongoDB 7.0.14 and its existing volumes
+  were left untouched.
+- Browser: 50/50 Playwright tests passed across Chrome and Edge against a
+  disposable seeded MongoDB backend. A separate browser flow passed donor
+  registration, dashboard, refresh after reload, logout, and login. The
+  authenticated axe sweep covered 46 role/route combinations per browser (92
+  total), with zero axe WCAG A/AA violations. Manual assistive-technology
+  review remains outstanding.
+- MongoDB workflow/recovery: donor-to-delivery API integration passed against
+  disposable MongoDB. Backup restore recovered 24 collections, 185 documents,
+  and 67 indexes; restored login, inventory, analytics, organization scope,
+  and donor appointment checks passed.
+- Security: Trivy 0.77.0 found zero vulnerabilities in the source-built backend
+  and frontend images. The repository filesystem scan found zero
+  vulnerabilities, misconfigurations, or secrets with `.freebuff` excluded.
+  The image scan output did not report separate secret or misconfiguration
+  results. CI still has no source-level SAST job; this is a verification gap,
+  not a clean SAST result.
+- Performance: three Lighthouse mobile runs scored 71, 68, and 70 (median 70),
+  with LCP 0.94–1.64 s, CLS 0, and TBT 1.94–4.02 s. The 90-point target is not
+  met; the longest task was unattributed, so no speculative chart rewrite was
+  made. INP was not reported by this static lab run.
+- Release blockers: no hosted CI run covers the current uncommitted diff; the
+  Lighthouse target is unmet; manual accessibility, production infrastructure,
+  privacy/legal, and clinical reviews remain external or deployment-specific
+  gates. The local Compose stack is an academic/demo environment, not HA or a
+  production deployment.
 
 ## Current redesign addendum — 27 November 2026
 
@@ -19,7 +105,9 @@ claim is made.**
 - Motion remains CSS/SVG/rAF only. The allowed `motion` dependency was not installed; Tailwind, shadcn, Three.js/R3F, GSAP, and Google Fonts CDN were not introduced.
 - The landing vessel story is explicitly illustrative and is not live supply data. No landing statistics endpoint was invented; all operational numbers come from real API responses or honest empty/unavailable states.
 - The exact nearby-discovery note and exact RBC compatibility note are rendered and asserted by tests. The 64-pair RBC matrix is red-cell-only teaching material, not a clinical decision table or a duplicate allocation engine.
-- No clinical validation, FHIR mapping, production deployment, penetration test, load/soak test, backup/restore test, or multi-instance deployment proof was added in this increment.
+- No clinical validation, FHIR mapping, production deployment, penetration test,
+  load/soak test, application-level recovery verification, or multi-instance
+  deployment proof was added in this increment.
 
 The numbered items below are retained as the detailed baseline limitation register; where a count or date differs from this addendum, this addendum is current.
 

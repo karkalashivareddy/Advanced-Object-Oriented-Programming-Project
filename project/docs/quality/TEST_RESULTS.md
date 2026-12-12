@@ -1,6 +1,36 @@
 # LifeLink Verified Test Results
 
-## Local release-readiness verification — 11 December 2026
+## Current working-tree verification — 12 December 2026
+
+This section records tests run against the uncommitted working tree on branch
+`release/lifelink-readiness-2026-12`, based at
+`54bfd4123d42a6a0518bcd62e96765770eeb8f14`. It is separate from the successful
+hosted checks recorded below, which ran on earlier commits.
+
+| Area | Command or evidence | Result |
+| --- | --- | --- |
+| Backend full suite | `project/backend: .\mvnw.cmd -B verify` before the final user-list bounds change | **168 tests, 0 failures, 0 errors, 0 skipped.** |
+| Backend post-change regression | `project/backend: .\mvnw.cmd -B '-Dtest=UserServiceScopingTest,ControllerValidationTest' test` | **13 tests, 0 failures, 0 errors, 0 skipped** after user-list offset, search and sort validation. The full suite was not rerun after this final backend edit. |
+| Isolated MongoDB 7 auth concurrency probe | Synthetic same-user and mixed-user login batches before/after `MongoSequenceGenerator.next` was marked `Propagation.NOT_SUPPORTED` | Before: 6 concurrent same-user logins yielded **1 × HTTP 200, 5 × HTTP 409**; 8 mixed-user logins yielded **1 × HTTP 200, 7 × HTTP 409** with MongoDB error 112 `TransientTransactionError`. After: **6/6** same-user and **8/8** mixed-user requests returned HTTP 200; slowest observed login was **2.68 s**. After warm-up, liveness returned in **11–12 ms** and readiness in **10–22 ms**. These are isolated local probe results, not hosted or production load-test results. |
+| Frontend unit tests | `project/frontend: npm test -- --run` | **59 tests across 14 files passed.** |
+| Frontend typecheck/build | `npm run typecheck`; `npm run build` | Both passed. The latest build's largest chunk is `AnalyticsBarChart` at 426.34 kB raw / 122.88 kB gzip; Vite emitted no >500 kB warning. |
+| Initial shared-runtime Playwright run | `project/frontend: npm run test:e2e` | **Failed in the overloaded shared Docker runtime:** 50 executions across Chrome and Edge; 40 passed and 10 failed before authenticated routes loaded. This earlier attempt is retained in [runtime failure record](../evidence/PLAYWRIGHT_RUNTIME_FAILURES_2026-12-12.md). |
+| Fresh isolated-source Playwright run | `project/frontend: npm run test:e2e`, Chrome and Edge, isolated MongoDB 7 source | **50/50 executions passed.** This run followed the Mongo sequence-generator correction. It verifies the browser checks in the current suite against the isolated source database; it is not a full donor-to-delivery browser journey or a post-restore Playwright run. |
+| Route transition regression | `npx playwright test e2e/landing.spec.ts --grep "route changes have no loading overlays" --project=chrome --workers=1 --reporter=line` | **1 passed.** Confirms route overlays and the top scroll-progress line are absent in the rebuilt frontend source served by Vite. The Docker endpoint was unresponsive and this was not a direct Docker-container check. |
+| Docker-served public routes | One-off headless Chrome against `http://127.0.0.1:15173` after copying the current `dist` bundle into `lifelink-frontend` | Landing and login loaded with HTTP 200, zero route-progress/wipe/scroll selectors, and zero page errors. Container and local `index.html` SHA-256 values matched. [Login screenshot](../evidence/screenshots/docker-login-static-route-2026-12-12.png). |
+| Earlier shared Docker authentication probe | One-off Chrome sign-in using the synthetic admin fixture | No login API response or navigation within 45 seconds while the shared MongoDB runtime was unresponsive. This is superseded by the isolated concurrency and restored-application checks below. |
+| MongoDB backup/restore | Isolated MongoDB 7.0.50 source and separate clean replica-set target; MongoDB Database Tools 100.20.1 | **185/185 documents, 24/24 collections, 67/67 indexes; zero source/target differences.** Restore refused overwrite by default. Archive SHA-256: `3c46b51685e0148e0e84808f5d0fe0dc803a2d11f188c7934d343377be1dbb7f`. See [backup/restore evidence](../deployment/MONGODB_BACKUP_RESTORE.md). |
+| Application against restored database | `SEED_DEMO_DATA=false`, isolated backend on `127.0.0.1:18102` | Synthetic account login HTTP 200; inventory page showed 10 units; analytics overview succeeded; bank inventory HTTP 200; hospital inventory HTTP 403; donor appointment POST then GET returned persisted `id=2`. Credentials and tokens are not recorded. |
+| Dockerfile build/runtime | Compose Dockerfile rebuild, `docker cp` bundle refresh, and local HTTP probes | Dockerfile rebuild did not complete because image pulls stalled and the attempt was canceled before Compose recreation. Direct frontend returned HTTP 200; `/actuator/health` returned HTTP 200 in 9.7 seconds. The admin login still received no response within 45 seconds. This gate remains open. |
+| Git hygiene | `git diff --check` | Passed. |
+
+No full donor-to-delivery browser test, authenticated-route accessibility audit,
+Lighthouse/Core Web Vitals run, or current-commit hosted CI run has been completed.
+The isolated current-suite Playwright gate passed; do not interpret that as the
+complete business lifecycle or full authenticated accessibility verification.
+This record makes no staging, production, clinical, or legal-compliance claim.
+
+## Historical main-branch release-readiness verification — 11 December 2026
 
 Current repository state at this verification: `main` at `b21eea717306c0aa3edcb141ed3cb6b6b4dc4f0e`. Hosted run [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) passed all four jobs: backend Maven `verify` (156 tests, 0 failures/errors/skips), frontend dependency audit/typecheck/Vitest (57 tests)/production build, Trivy filesystem scan, and Docker builds plus Critical/High Trivy scans of both runtime images. CI uploaded `backend-test-reports` (artifact `16528298649`), `backend-verified-jar` (`16528982391`), `frontend-test-reports` (`16529635957`), and CycloneDX SBOMs (`lifelink-image-sboms`, artifact `16528828170`). The container build reuses the verified backend artifact, avoiding a second Maven Central resolution. An earlier image scan found 12 High Alpine package findings; `apk upgrade --no-cache` in each runtime stage fixed the image gate without suppressing findings. An earlier Maven Central 429 caused by concurrent Maven/Trivy resolution was fixed by job ordering/cache/offline scanning. Historical records below retain their original dates and scope.
 
@@ -338,6 +368,27 @@ Makefile targets) remain fixed and are exercised by the current 119-test run.
 
 ## 7. Not claimed in this record
 
+## 8. Final stabilization rerun — 2026-12-12
+
+| Gate | Result |
+| --- | --- |
+| Frontend Vitest (`npm test -- --reporter=dot --maxWorkers=1`) | 59 passed, 0 failed, 14 files. |
+| Previously timing-sensitive dispatch/reservation/request list tests | 3 passed in the affected-file run; dispatch/reservation passed twice in a repeated run. Search input now emits a deterministic change event while retaining server-query assertions. |
+| Frontend TypeScript | `npm run typecheck` passed. |
+| Frontend production build | `npm run build` passed; largest raw emitted chunk remains `AnalyticsBarChart` at 426.34 KB (122.88 KB gzip). |
+| Docker-independent Maven suite | 123 passed, 0 failed, 0 skipped with Testcontainers/Postgres/integration class patterns excluded; executed using Java 25, so it does not replace Java 21 verification. |
+| Java 21 targeted backend verification | 15 passed, 0 failed, 0 skipped across `MongoDonorToDeliveryApiIntegrationTest`, `AuthServiceSecurityTest`, and `UserServiceScopingTest`, using the isolated local MongoDB 7.0.50 replica set. |
+| Trivy filesystem scan | Trivy 0.77.0; vulnerability database downloaded; filesystem vulnerability, misconfiguration and secret scan completed on repository files with `.freebuff` excluded; no findings. Scan JSON retained in ignored `.freebuff`. |
+| Docker/Testcontainers | Blocked: Docker Desktop processes are present and `desktop-linux` is selected, but `docker version`/daemon requests hang on the named-pipe connection. No Docker restart was attempted because it could disrupt unrelated active containers. Docker-dependent Maven tests and image scans remain unverified. |
+| Lighthouse | Mobile landing score 65, accessibility 98, LCP 0.9 s, CLS 0, TBT 8.91 s, on the loaded local Windows host. The target score was not met; do not treat the TBT as a stable product baseline without a controlled run. |
+
+The authentication transaction fix and isolated Mongo backup/restore results
+remain as recorded above. Docker image builds, complete Testcontainers suite,
+backend suite on Java 21, image security scans, and current-commit CI remain
+release blockers.
+
+## 9. Not claimed in this record
+
 | Status | Items |
 | --- | --- |
 | I | Cross-tab refresh coordination; multi-instance session revocation; production-scale runtime behaviour |
@@ -349,3 +400,120 @@ dated supersession notes. For current status, treat the **Current verification**
 section above,
 [`../reviews/CURRENT_STATE_ENGINEERING_AND_DESIGN_AUDIT.md`](../reviews/CURRENT_STATE_ENGINEERING_AND_DESIGN_AUDIT.md),
 and the linked JSON evidence as authoritative.
+
+## 10. Follow-up after Docker WSL recovery — 2026-12-12
+
+This section supersedes the Docker-blocked and partial Java 21 results in §8.
+Docker Desktop became reachable after Ubuntu WSL was stopped; no Docker restart,
+container recreation, or database-volume operation was performed.
+
+| Gate | Result |
+| --- | --- |
+| Docker daemon | Passed read-only check: Docker Desktop 4.101.0, Engine 29.10.1, `desktop-linux` context. Ubuntu WSL was stopped; `docker-desktop` remained running. Existing LifeLink app and MongoDB containers were healthy and left untouched. |
+| Java 21 complete Maven suite | `project/backend: .\\mvnw.cmd -B -ntp verify` — 177 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. Includes MongoDB and PostgreSQL Testcontainers tests. |
+| Mongo transaction infrastructure rerun | `-Dtest=MongoTransactionInfrastructureTest` — 8 passed, 0 failures/errors/skips. The earlier replica-set initialization failure did not recur. |
+| Frontend suite | `npm test -- --reporter=dot --maxWorkers=1` — 59 tests passed across 14 files; 0 failures. |
+| Frontend typecheck | `npm run typecheck` — passed. |
+| Frontend production build | `npm run build` — passed; 2745 modules transformed. Largest output remains `AnalyticsBarChart` at 426.34 KB raw / 122.88 KB gzip. |
+| Docker frontend image | Built from `project/frontend/Dockerfile` as `lifelink/frontend:release-check`; final image ID `sha256:6562532ebbf131b78166ad8fb52d5108ec9b70f7f321bb7e78de21d339174f29`, 109,196,665 bytes, runtime user `nginx`. Includes security response headers and same-origin CSP. |
+| Docker backend image | Built from `project/backend/Dockerfile` as `lifelink/backend:release-check`; image ID `sha256:149a4f224dccb00e990d8d6ae4475d4d83a7f5673b4b0ee46d27362e180dc061`, 462,007,475 bytes, runtime user `app`. |
+| Docker frontend runtime smoke | In the existing Compose network, image health became healthy; `/`, `/login`, `/dashboard`, `/healthz`, and all six index assets returned HTTP 200. Served index SHA-256 matched local `dist/index.html`. CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` were present. The isolated smoke container was stopped and auto-removed; no volume was mounted. |
+| Frontend image Playwright | `npx playwright test e2e/landing.spec.ts --project=chrome --workers=1` against the release image — 5 passed, 0 failed. Covered desktop/mobile landing, reduced motion, route changes/no transition overlays, and keyboard skip link. |
+| Trivy frontend image scan | Trivy 0.77.0, refreshed vulnerability DB; final image scan completed with 0 vulnerabilities, 0 misconfigurations, 0 secrets. JSON evidence retained in ignored `.freebuff/trivy-frontend-release-check.json`. |
+| Trivy backend image scan | Trivy 0.77.0, OS and Java DB available; 0 vulnerabilities, 0 misconfigurations, 0 secrets. JSON evidence retained in ignored `.freebuff/trivy-backend-release-check.json`. |
+| Trivy final source scan | Trivy 0.77.0; `.freebuff` excluded; 0 vulnerabilities, 0 misconfigurations, 0 secrets. JSON evidence retained in ignored `.freebuff/trivy-filesystem-final.json`. |
+| Backend image runtime | Ran as non-root `app` against a disposable MongoDB 7.0.50 replica set without a volume. `/actuator/health/liveness` and `/actuator/health/readiness` both returned HTTP 200 with status UP. The active backend and MongoDB containers were left unchanged. |
+| Release image-to-image smoke | On an isolated temporary network, the release frontend proxied `GET /api/v1/auth/me` to the release backend; it returned the expected HTTP 401 `AUTHENTICATION_REQUIRED` without credentials. CSP was also present on the proxied API response. MongoDB, backend, and frontend used no volumes and were stopped/auto-removed with the temporary network. Docker's predefined network pools were exhausted, so the isolated test used explicit subnet `10.253.88.0/24`; the temporary network was removed. |
+| Lighthouse mobile landing | Lighthouse 13.8.0, production preview, mobile simulated throttling, 3 sequential runs: performance 71/68/70 (median 70); LCP 1328/944/1640 ms; FCP 1328/944/1640 ms; TBT 2256/4023/1939 ms; CLS 0/0/0; accessibility 98/98/98. INP was not reported for this static lab run. The 90 score target and TBT remain unmet. Traces and raw JSON are in ignored `.freebuff/lighthouse-mobile-{1,2,3}*`. The largest long task was 2177 ms and unattributable; script evaluation totaled about 488 ms, with top attributed tasks in React (224 ms) and the app bundle (215 ms). The lazy analytics chart was not loaded on landing, so no speculative chart rewrite was made. |
+| Container recreation | The running `:dev` frontend/backend and database were not replaced. Only a temporary frontend release-image smoke container was started on the existing Compose network, verified, stopped, and auto-removed. |
+| GitHub CI | Not run on this uncommitted working tree. No push or merge was performed. |
+
+## Final local stabilization addendum — 12 December 2026
+
+- After adding a 100,000-row maximum offset guard to emergency request,
+  reservation, and dispatch listings, Java 21 `project/backend: .\mvnw.cmd -B
+  -ntp verify` completed in 4:06: **177 tests, 0 failures, 0 errors, 0
+  skipped**. MongoDB and PostgreSQL Testcontainers tests ran. The three list
+  test classes also passed a targeted 8-test run.
+- Rebuilt `lifelink/backend:release-check` from `project/backend/Dockerfile`.
+  Image ID: `sha256:f73f06fce273e0eafaca7ea86beafbfd7edcf82019250a1693562938ca108e96`
+  (462,011,725 bytes). Re-tagged it as local `lifelink/backend:dev` and
+  recreated only the LifeLink backend service. The frontend and existing
+  MongoDB/PostgreSQL containers and volumes were preserved.
+- Trivy 0.77.0 image scans against vulnerability DB snapshot updated
+  2026-12-12 07:06 UTC found 0 vulnerabilities in the backend image and 0 in
+  the frontend image. The image report displayed secrets and misconfiguration
+  as not scanned; the separate repository filesystem scan (excluding
+  `.freebuff`) reported 0 vulnerabilities, 0 misconfigurations, and 0 secrets.
+  Current CycloneDX SBOMs were generated under ignored
+  `.freebuff/current-release-20261212/`.
+- Local Docker smoke after backend recreation: frontend `/` returned HTTP 200;
+  backend liveness/readiness returned HTTP 200 (warm 20/27 ms and 10 ms); the
+  frontend same-origin `/api/v1/auth/me` proxy returned the expected HTTP 401.
+  The documented local seeded administrator login returned HTTP 200 through
+  the same-origin proxy. These checks do not replace a new authenticated
+  browser journey against the preserved local database.
+- `npm audit --audit-level=high` found 0 vulnerabilities. Existing 59/59
+  frontend tests, typecheck/build, 50/50 Chrome/Edge Playwright tests, and
+  92/92 authenticated route axe scans remain the latest UI evidence; no
+  frontend source changed after those runs.
+- Lighthouse target remains unmet (three prior controlled mobile runs: 71, 68,
+  70; median 70). Current-commit hosted CI is unavailable for the uncommitted
+  tree. No push or merge was performed.
+
+The full Java 21 suite, frontend image runtime, frontend browser smoke, and both
+image scans are verified. Staging/production readiness remains open pending a
+backend-image run against a disposable MongoDB environment, broader
+authenticated-route accessibility evidence, performance improvement, a
+current-commit CI run, and the external infrastructure, privacy, clinical, and
+legal reviews documented above.
+
+## Release-image browser authentication journey — 2026-12-12
+
+The source-built frontend and backend release images were run with a disposable
+MongoDB 7.0.50 replica set and no mounted volumes. Chrome completed this real
+browser flow successfully:
+
+`Register -> dashboard -> reload (refresh session) -> logout -> login -> dashboard`
+
+The synthetic donor registration and subsequent login used the real API through
+the Nginx same-origin proxy. Refresh-token persistence was verified, and the
+journey recorded no browser console or page errors. Temporary containers and
+their explicitly subnetted network were removed afterward; active project
+containers and database volumes were not changed.
+
+An initial run returned HTTP 403 because the disposable test stack omitted
+`CORS_ALLOWED_ORIGINS` for its temporary browser origin. The repository Compose
+configuration already supplies the frontend origins. Supplying the equivalent
+origin to the isolated test backend made the journey pass; no application
+source change was needed. The 403 was a test-environment configuration error,
+not a verified product defect.
+
+The full Playwright suite was also rerun against a separate disposable,
+seeded MongoDB-backed backend with the frontend development server proxying to
+that backend. `npm run test:e2e -- --workers=1` completed **50/50 tests** across
+Chrome and Edge (25 per browser), with zero failures or skips. Coverage included
+authenticated admin/bank/donor dashboards, search and filters, donation donor
+options, responsive navigation, authenticated STOMP connection, public route
+behavior, reduced motion, keyboard access, responsive breakpoints, and axe
+scans of the landing, login, and registration pages. This does not constitute
+an axe audit of every authenticated route or a complete accessibility
+conformance claim.
+
+An additional authenticated-route axe audit used the five seeded roles
+(platform admin, blood bank admin, hospital admin, medical staff, donor) and
+the routes assigned to those roles: 46 role/route combinations in Chrome and
+the same 46 in Edge. All 92 scans completed with zero axe WCAG A/AA violations.
+The audit used the Vite dev server against the disposable seeded MongoDB
+backend; it is local evidence, not a substitute for manual assistive-technology
+testing. The temporary scan spec was removed after the run.
+
+## Current Java 21 workflow-equivalent verification — 2026-12-12
+
+The shell's `JAVA_HOME` pointed to Java 25 even though `java` resolved to Java
+21, so Maven was explicitly run with the installed Temurin Java 21 path for
+this check. `project/backend: .\mvnw.cmd -B -ntp verify` reported Maven 3.9.11,
+Java 21.0.13.1, **177 tests, 0 failures, 0 errors, 0 skipped**, and `BUILD SUCCESS`
+in 4:06. This includes Maven's verification lifecycle and packaged
+backend JAR, and supersedes the earlier `mvn test`-only result for this working
+tree.

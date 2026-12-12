@@ -4,11 +4,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface JpaReservationDataRepository extends JpaRepository<Reservation, Long> {
+public interface JpaReservationDataRepository extends JpaRepository<Reservation, Long>,
+        JpaSpecificationExecutor<Reservation> {
     Optional<Reservation> findByIdempotencyKey(String idempotencyKey);
     @Query("""
             select r from Reservation r

@@ -659,7 +659,8 @@ async function routeTransitionCheck(page) {
     const before = await page.evaluate(() => {
       window.__uiAuditTransitionSentinel = 'alive';
       return {
-        timeOrigin: performance.timeOrigin, transitionPresent: Boolean(document.querySelector('.route-transition')),
+        timeOrigin: performance.timeOrigin,
+        routeEffectsPresent: Boolean(document.querySelector('.top-progress, .blood-wipe, .route-transition')),
         viewTransitionSupported: typeof document.startViewTransition === 'function',
         hasViewTransitionsClass: document.documentElement.classList.contains('has-view-transitions'),
       };
@@ -669,15 +670,17 @@ async function routeTransitionCheck(page) {
     await page.waitForTimeout(500);
     const after = await page.evaluate(() => ({
       sentinel: window.__uiAuditTransitionSentinel ?? null, timeOrigin: performance.timeOrigin,
-      transitionPresent: Boolean(document.querySelector('.route-transition')),
+      routeEffectsPresent: Boolean(document.querySelector('.top-progress, .blood-wipe, .route-transition')),
       hasViewTransitionsClass: document.documentElement.classList.contains('has-view-transitions'),
     }));
     const fullReloadDetected = after.sentinel !== 'alive' || after.timeOrigin !== before.timeOrigin;
     const consoleErrors = diagnostics.data.consoleErrors;
+    const routeEffectsAbsent = !before.routeEffectsPresent && !after.routeEffectsPresent &&
+      !before.hasViewTransitionsClass && !after.hasViewTransitionsClass;
     return {
-      status: fullReloadDetected || consoleErrors.length ? 'error' : 'pass',
+      status: fullReloadDetected || consoleErrors.length || !routeEffectsAbsent ? 'error' : 'pass',
       from: '/app/dashboard', to: '/app/inventory', fullReloadDetected,
-      routeTransitionObserved: before.transitionPresent || after.transitionPresent || after.hasViewTransitionsClass,
+      routeEffectsAbsent,
       viewTransitionSupported: before.viewTransitionSupported, targetUrl: page.url(), consoleErrors,
     };
   } catch (error) {

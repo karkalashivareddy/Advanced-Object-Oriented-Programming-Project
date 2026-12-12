@@ -14,6 +14,7 @@ import com.lifelink.audit.AuditService;
 import com.lifelink.common.BaseEntity;
 import com.lifelink.common.PageResponse;
 import com.lifelink.common.exception.UnauthorizedOperationException;
+import com.lifelink.common.exception.ValidationException;
 import com.lifelink.identity.dto.AuthDtos.UserView;
 import com.lifelink.organization.Organization;
 import java.lang.reflect.Field;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 class UserServiceScopingTest {
     private final UserRepository userRepository = mock(UserRepository.class);
@@ -47,16 +49,17 @@ class UserServiceScopingTest {
                 Set.of(10L, 20L), Set.of(orgRole(10L), orgRole(20L)));
         when(tenantAccess.currentUser()).thenReturn(actor);
         User inScope = user(2L, Role.DONOR);
-        User outOfScope = user(3L, Role.DONOR);
-        OrganizationMembership inScopeMembership = membership(inScope, 10L, Role.MEDICAL_STAFF);
-        when(userRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(inScope, outOfScope)));
-        when(membershipRepository.findByOrganizationId(10L)).thenReturn(List.of(inScopeMembership));
+        when(userRepository.findByMembershipOrganizations(any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(inScope), PageRequest.of(0, 20), 1));
         when(authService.toView(inScope)).thenReturn(mock(UserView.class));
 
         PageResponse<UserView> result = service.list(null, PageRequest.of(0, 20));
 
         assertEquals(1, result.content().size());
         assertEquals(1, result.totalElements());
+        verify(userRepository).findByMembershipOrganizations(Set.of(10L, 20L), null,
+                PageRequest.of(0, 20, Sort.by(Sort.Order.asc("id"))));
+        verify(membershipRepository, never()).findByOrganizationId(anyLong());
         verify(tenantAccess).requirePermission(Permission.USER_READ);
     }
 
@@ -130,6 +133,20 @@ class UserServiceScopingTest {
 
         assertEquals(2, result.content().size());
         verify(tenantAccess).requirePermission(Permission.USER_READ);
+    }
+
+    @Test
+    void userListingRejectsHugeOffsetsSearchesAndUnapprovedSorts() {
+        AuthenticatedUser actor = new AuthenticatedUser(1L, "platform@example.test", "Platform Admin",
+                Set.of(Role.PLATFORM_ADMIN), Set.of(Permission.USER_READ), Set.of(), Set.of());
+        when(tenantAccess.currentUser()).thenReturn(actor);
+
+        assertThrows(ValidationException.class, () -> service.list(null, PageRequest.of(6000, 20)));
+        assertThrows(ValidationException.class, () -> service.list("x".repeat(101), PageRequest.of(0, 20)));
+        assertThrows(ValidationException.class,
+                () -> service.list(null, PageRequest.of(0, 20, Sort.by("passwordHash"))));
+
+        verify(userRepository, never()).findAll(any(Pageable.class));
     }
 
     private User user(long id, Role role) throws Exception {

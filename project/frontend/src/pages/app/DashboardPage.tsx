@@ -188,19 +188,19 @@ export function DashboardPage() {
 
   const pendingRequests = useQuery({
     queryKey: ['dashboard', 'requests', 'pending', auth.organizationId],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests', { query: { status: 'PENDING_VERIFICATION' } }),
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', { query: { page: 0, size: 5, status: 'PENDING_VERIFICATION' } }),
     enabled: showStaffHome && canRequests,
   });
 
   const dispatches = useQuery({
     queryKey: ['dashboard', 'dispatches', auth.organizationId],
-    queryFn: () => api.get<DispatchView[]>('/dispatches'),
+    queryFn: () => api.get<PageResponse<DispatchView>>('/dispatches', { query: { page: 0, size: 100 } }),
     enabled: showStaffHome && canDispatch,
   });
 
   const reservations = useQuery({
     queryKey: ['dashboard', 'reservations', auth.organizationId],
-    queryFn: () => api.get<ReservationView[]>('/reservations'),
+    queryFn: () => api.get<PageResponse<ReservationView>>('/reservations', { query: { page: 0, size: 100, status: 'ACTIVE', sort: 'expiresAt,asc' } }),
     enabled: showStaffHome && canReservations,
   });
 
@@ -257,13 +257,13 @@ export function DashboardPage() {
   };
 
   const metrics = overviewMetrics(overview.data, 6);
-  const pendingRequestItems = pendingRequests.data ?? [];
+  const pendingRequestItems = pendingRequests.data?.content ?? [];
   const expiringUnits = expiringInventory.data?.content ?? [];
   const expiringTotal = expiringInventory.data?.totalElements ?? expiringUnits.length;
-  const activeDispatches = (dispatches.data ?? []).filter((dispatch) =>
+  const activeDispatches = (dispatches.data?.content ?? []).filter((dispatch) =>
     ['PREPARING', 'IN_TRANSIT'].includes(dispatch.status.toUpperCase()),
   );
-  const expiringReservations = (reservations.data ?? [])
+  const expiringReservations = (reservations.data?.content ?? [])
     .filter((reservation) => reservation.status.toUpperCase() === 'ACTIVE')
     .map((reservation) => ({ reservation, days: daysUntil(reservation.expiresAt) }))
     .filter((entry) => entry.days !== null && entry.days <= 2)
@@ -569,7 +569,7 @@ export function DashboardPage() {
                   icon={Truck}
                   title="Active dispatches"
                   count={activeDispatches.length}
-                  meta="Preparing or in transit"
+                  meta="Recent results (up to 100); preparing or in transit"
                   to="/app/dispatch"
                   items={activeDispatches.slice(0, 3).map((dispatch) =>
                     `${dispatch.publicId ?? `DSP-${dispatch.id}`} · ${humanize(dispatch.status)} · ${dispatch.assignedStaff}`,
@@ -584,7 +584,7 @@ export function DashboardPage() {
                   icon={TicketCheck}
                   title="Reservation expiries"
                   count={expiringReservations.length}
-                  meta="Active holds expiring within 2 days"
+                  meta="Among the 100 soonest active holds"
                   to="/app/reservations"
                   items={expiringReservations.slice(0, 3).map(({ reservation, days }) =>
                     `${reservation.publicId ?? `RES-${reservation.id}`} · ${days === 0 ? 'today' : `${days}d`} · ${formatDateTime(reservation.expiresAt)}`,

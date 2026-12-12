@@ -37,7 +37,7 @@ LifeLink coordinates donor profiles, donation screening, blood-unit inventory, h
 | **Project title** | LifeLink — Blood Bank Coordination Platform |
 | **Repository** | [Advanced-Object-Oriented-Programming-Project](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project) |
 | **Implementation status** | Academic/demo build; release readiness in progress |
-| **Last reviewed** | 11 December 2026 |
+| **Last reviewed** | 12 December 2026 |
 
 The abstract submission form also lists additional team members and administrative fields. Those fields remain in the corrected abstract source; any roster discrepancy requires human confirmation and is not silently changed here.
 
@@ -162,15 +162,16 @@ npm run test:e2e
 
 | Gate | Recorded result |
 | :--- | :--- |
-| Backend suite | 156 passed, 0 failures, 0 errors, 0 skips, including Mongo replica-set Testcontainers and FEFO regression tests. |
-| Frontend | 57 Vitest tests passed; `npm run typecheck` and `npm run build` passed. Vitest runs with a two-worker cap and produced a JUnit report. Current main JS chunk is 602.47 kB raw / 190.95 kB gzip; Vite still warns above 500 kB. |
-| Dependency audit | `npm audit --audit-level=high`: 0 vulnerabilities after updating `websocket-driver` to 0.8.3. |
-| Local runtime | Read-only health check returned `UP`; existing backend container reports `mongodb` profile and MongoDB reports healthy. |
-| Browser E2E | Historical evidence records 46 executions on Chrome and Edge. Branch run [`48807936821`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48807936821) passed 23 Chromium Playwright tests against a fresh MongoDB-backed runtime. The full donor-to-delivery business lifecycle is still untested in browser automation. |
-| Accessibility and performance | Historical axe scans are scoped to the routes recorded in `TEST_RESULTS.md`; no authenticated-route audit, Lighthouse, or field Core Web Vitals measurement was run in this increment. |
-| CI | Main baseline [`48799298033`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48799298033) and follow-up branch run [`48807936821`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48807936821) passed backend, frontend, Chromium/Mongo integration, filesystem scan, both image builds/scans, and artifact publication. |
+| Backend | Java 21 Maven `verify`: 177 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS` (12 Dec 2026). MongoDB and PostgreSQL Testcontainers-backed tests ran. |
+| Frontend | Vitest: 59/59 across 14 files; TypeScript check and production build passed. Largest emitted chunk remains `AnalyticsBarChart` at 426.34 kB raw / 122.88 kB gzip. |
+| Browser E2E | 50/50 Playwright tests passed across Chrome and Edge on a disposable seeded MongoDB backend. A separate release-image browser journey passed registration, dashboard, reload/refresh, logout, and login. |
+| Accessibility | 92/92 axe WCAG A/AA scans passed across 46 authenticated role/route combinations in Chrome and Edge; public landing, login, and registration scans also passed. Automated scans do not certify WCAG conformance or replace manual assistive-technology review. |
+| MongoDB workflow and recovery | Donor-to-delivery API integration passed against disposable MongoDB. Backup restoration recovered 24 collections, 185 documents, and 67 indexes; restored login, inventory, analytics, organization scope, and donor appointment checks passed. |
+| Docker and security | Backend and frontend images built from source; local LifeLink app containers run those images and are healthy. Trivy 0.77.0 found zero vulnerabilities in both images; the repository filesystem scan found zero vulnerabilities, misconfigurations, or secrets (`.freebuff` excluded). MongoDB and its existing volumes were preserved. |
+| Performance | Lighthouse 13.8.0 mobile landing runs scored 71, 68, and 70 (median 70); LCP 0.94–1.64 s; CLS 0; TBT 1.94–4.02 s. The 90-point performance target is unmet; INP was not reported in this lab run. |
+| Hosted CI | No GitHub Actions run exists for the current uncommitted working tree. The latest remote checks apply to an older commit; do not treat them as current-branch verification. |
 
-This is a locally verified academic/demo build with release hardening in progress. MongoDB is selected by the Compose runtime, but JPA/PostgreSQL adapters remain in the repository. The complete interactive business lifecycle, Mongo backup/restore, and production deployment remain unverified. No production, clinical, or legal-compliance claim is made.
+This is a verified local academic/demo build, not a production deployment. Release readiness remains open: the Lighthouse target is unmet, hosted CI has not run on the current changes, and production infrastructure, privacy/legal review, and clinical review require independent external work. MongoDB is the active Compose runtime; legacy JPA/PostgreSQL support remains in the codebase and is still documented as a supported legacy/test profile. No production, clinical, or legal-compliance claim is made.
 
 Full commands, dated evidence, and limitations are in the [test results](project/docs/quality/TEST_RESULTS.md), the [release-readiness audit](project/docs/reviews/RELEASE_READINESS_AUDIT_2026-12-11.md), and the [CI guide](project/docs/deployment/CI.md).
 

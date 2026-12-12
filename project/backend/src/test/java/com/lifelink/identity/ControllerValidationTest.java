@@ -1,6 +1,7 @@
 package com.lifelink.identity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.lifelink.allocation.AllocationController;
 import com.lifelink.allocation.AllocationService;
 import com.lifelink.common.GlobalExceptionHandler;
+import com.lifelink.common.exception.ValidationException;
 import com.lifelink.dispatch.DispatchController;
 import com.lifelink.dispatch.DispatchService;
 import com.lifelink.organization.OrganizationController;
@@ -28,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -151,6 +154,30 @@ class ControllerValidationTest {
         ArgumentCaptor<Pageable> organizationPageable = ArgumentCaptor.forClass(Pageable.class);
         verify(organizationService).list(organizationPageable.capture());
         assertEquals(100, organizationPageable.getValue().getPageSize());
+    }
+
+    @Test
+    void userListRejectsExcessiveOffsetSearchAndUnapprovedSortBeforeServiceCall() {
+        UserController controller = new UserController(userService);
+
+        assertThrows(ValidationException.class,
+                () -> controller.list(null, PageRequest.of(5_001, 20)));
+        assertThrows(ValidationException.class,
+                () -> controller.list("x".repeat(101), PageRequest.of(0, 20)));
+        assertThrows(ValidationException.class,
+                () -> controller.list(null, PageRequest.of(0, 20, Sort.by("passwordHash"))));
+
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void userListCapsPageSizeBeforeCheckingMaximumOffset() {
+        new UserController(userService).list(null, PageRequest.of(1_000, 500));
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(userService).list(isNull(), pageable.capture());
+        assertEquals(100, pageable.getValue().getPageSize());
+        assertEquals(1_000, pageable.getValue().getPageNumber());
     }
 
     private MockMvc mvc(Object controller, LocalValidatorFactoryBean validator) {

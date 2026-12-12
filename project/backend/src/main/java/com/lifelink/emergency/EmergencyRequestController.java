@@ -1,13 +1,13 @@
 package com.lifelink.emergency;
 
 import com.lifelink.common.ApiResponse;
+import com.lifelink.common.PageResponse;
 import com.lifelink.emergency.dto.RequestDtos.CreateRequest;
 import com.lifelink.emergency.dto.RequestDtos.Detail;
 import com.lifelink.emergency.dto.RequestDtos.PriorityRequest;
 import com.lifelink.emergency.dto.RequestDtos.ReasonRequest;
 import com.lifelink.emergency.dto.RequestDtos.View;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import static org.springframework.data.domain.Sort.Direction.ASC;
 
 @RestController
 @RequestMapping("/api/v1/emergency-requests")
@@ -27,8 +30,12 @@ public class EmergencyRequestController {
     }
 
     @GetMapping
-    public ApiResponse<List<View>> list(@RequestParam(required = false) EmergencyRequest.Status status) {
-        return ApiResponse.ok(service.list(status));
+    public ApiResponse<PageResponse<View>> list(
+            @RequestParam(required = false) EmergencyRequest.Status status,
+            @RequestParam(required = false) EmergencyRequest.Priority priority,
+            @RequestParam(required = false) String search,
+            @PageableDefault(size = 20, sort = "requiredBy", direction = ASC) Pageable pageable) {
+        return ApiResponse.ok(service.list(status, priority, search, pageable));
     }
 
     @GetMapping("/{id}")

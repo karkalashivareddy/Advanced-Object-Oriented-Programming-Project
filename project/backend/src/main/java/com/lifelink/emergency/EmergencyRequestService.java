@@ -3,6 +3,7 @@ package com.lifelink.emergency;
 import com.lifelink.audit.AuditService;
 import com.lifelink.common.exception.ResourceNotFoundException;
 import com.lifelink.common.exception.ValidationException;
+import com.lifelink.common.PageResponse;
 import com.lifelink.emergency.dto.RequestDtos.CreateRequest;
 import com.lifelink.emergency.dto.RequestDtos.Detail;
 import com.lifelink.emergency.dto.RequestDtos.EventView;
@@ -19,7 +20,16 @@ import com.lifelink.reservation.ReservationService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -28,6 +38,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EmergencyRequestService {
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final long MAX_OFFSET = 100_000;
+    private static final int MAX_SEARCH_LENGTH = 100;
+    private static final Set<String> ALLOWED_SORTS = Set.of("status", "priority", "requiredBy", "requestNumber");
     private static final Logger log = LoggerFactory.getLogger(EmergencyRequestService.class);
     private static final List<EmergencyRequest.Status> EXPIRABLE_STATUSES = List.of(
             EmergencyRequest.Status.DRAFT, EmergencyRequest.Status.PENDING_VERIFICATION,
@@ -62,17 +77,64 @@ public class EmergencyRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<View> list(EmergencyRequest.Status status) {
+    public PageResponse<View> list(EmergencyRequest.Status status, EmergencyRequest.Priority priority,
+                                   String search, Pageable requestedPageable) {
         tenantAccess.requirePermission(Permission.REQUEST_READ);
         AuthenticatedUser user = tenantAccess.currentUser();
-        return repository.findAll().stream()
-                .filter(request -> user.isPlatformAdmin()
-                        || (user.belongsTo(request.getRequestingOrganization().getId())
-                        && user.hasPermissionForOrganization(Permission.REQUEST_READ,
-                                request.getRequestingOrganization().getId())))
-                .filter(request -> status == null || request.getStatus() == status)
-                .map(View::of)
-                .toList();
+        Pageable pageable = boundedPageable(requestedPageable);
+        String normalizedSearch = normalizeSearch(search);
+        Page<EmergencyRequest> page;
+        if (user.isPlatformAdmin()) {
+            page = repository.findPageUnscoped(status, priority, normalizedSearch, pageable);
+        } else {
+            Collection<Long> readableOrganizations = user.organizationIds().stream()
+                    .filter(id -> user.hasPermissionForOrganization(Permission.REQUEST_READ, id))
+                    .collect(Collectors.toUnmodifiableSet());
+            if (readableOrganizations.isEmpty()) {
+                page = Page.empty(pageable);
+            } else {
+                page = repository.findPageByOrganizations(readableOrganizations, status, priority,
+                        normalizedSearch, pageable);
+            }
+        }
+        return PageResponse.from(page, View::of);
+    }
+
+    private Pageable boundedPageable(Pageable requested) {
+        int pageNumber = requested == null || requested.isUnpaged() ? 0 : requested.getPageNumber();
+        int requestedSize = requested == null || requested.isUnpaged() ? DEFAULT_PAGE_SIZE : requested.getPageSize();
+        int pageSize = Math.max(1, Math.min(requestedSize, MAX_PAGE_SIZE));
+        if ((long) pageNumber * pageSize > MAX_OFFSET) {
+            throw new ValidationException("Emergency request listing page is too far from the start",
+                    Map.of("page", "must resolve to an offset of " + MAX_OFFSET + " or less"));
+        }
+        List<Sort.Order> orders = new ArrayList<>();
+        if (requested != null && requested.isPaged()) {
+            requested.getSort().forEach(order -> {
+                if (!ALLOWED_SORTS.contains(order.getProperty())) {
+                    throw new ValidationException("Unsupported emergency request sort field",
+                            Map.of("sort", "must be one of " + String.join(", ", ALLOWED_SORTS)));
+                }
+                orders.add(order);
+            });
+        }
+        if (orders.isEmpty()) {
+            orders.add(Sort.Order.asc("requiredBy"));
+        }
+        if (orders.stream().noneMatch(order -> order.getProperty().equals("id"))) {
+            orders.add(Sort.Order.asc("id"));
+        }
+        return PageRequest.of(pageNumber, pageSize, Sort.by(orders));
+    }
+
+    private String normalizeSearch(String search) {
+        if (search == null || search.isBlank()) return null;
+        String normalized = search.trim();
+        if (normalized.length() > MAX_SEARCH_LENGTH) {
+            throw new ValidationException("Emergency request search is too long",
+                    Map.of("search", "must be at most " + MAX_SEARCH_LENGTH + " characters"));
+        }
+        return normalized.toLowerCase(Locale.ROOT);
     }
 
     @Transactional(readOnly = true)

@@ -1,22 +1,15 @@
 import { useId } from 'react';
-import { useReducedMotion } from '@/lib/useReducedMotion';
 
 const VESSEL_PATH =
   'M -30 318 C 92 318 126 210 246 202 C 362 194 384 320 508 302 C 610 287 638 158 790 148';
 const INNER_PATH =
   'M -30 300 C 90 300 132 230 246 222 C 356 214 390 296 508 282 C 606 270 646 184 790 174';
-const FLOW_PATHS = [
-  'M -30 318 C 92 318 126 210 246 202 C 362 194 384 320 508 302 C 610 287 638 158 790 148',
-  'M -30 336 C 96 336 138 228 252 220 C 366 212 392 340 510 322 C 612 306 650 176 790 166',
-  'M -30 300 C 90 300 132 230 246 222 C 356 214 390 296 508 282 C 606 270 646 184 790 174',
-];
-
 const CELLS = [
-  { path: 0, begin: '0s', duration: '15s', rx: 21, ry: 12, rotate: -12, x: 132, y: 258 },
-  { path: 1, begin: '-4.5s', duration: '18s', rx: 17, ry: 10, rotate: 14, x: 315, y: 246 },
-  { path: 2, begin: '-9s', duration: '13s', rx: 24, ry: 13, rotate: -6, x: 482, y: 280 },
-  { path: 0, begin: '-11s', duration: '20s', rx: 15, ry: 9, rotate: 22, x: 640, y: 214 },
-  { path: 1, begin: '-2s', duration: '16s', rx: 19, ry: 11, rotate: -18, x: 712, y: 174 },
+  { rx: 21, ry: 12, rotate: -12, x: 132, y: 258 },
+  { rx: 17, ry: 10, rotate: 14, x: 315, y: 246 },
+  { rx: 24, ry: 13, rotate: -6, x: 482, y: 280 },
+  { rx: 15, ry: 9, rotate: 22, x: 640, y: 214 },
+  { rx: 19, ry: 11, rotate: -18, x: 712, y: 174 },
 ];
 
 type BloodstreamVisualProps = {
@@ -30,7 +23,6 @@ type BloodstreamVisualProps = {
  * The artwork is illustrative only and never represents live supply data.
  */
 export function BloodstreamVisual({ label, className }: BloodstreamVisualProps) {
-  const reducedMotion = useReducedMotion();
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const decorative = !label;
@@ -102,17 +94,6 @@ export function BloodstreamVisual({ label, className }: BloodstreamVisualProps) 
         strokeLinecap="round"
         opacity="0.28"
       />
-      <path
-        className="bloodstream-visual__flow"
-        d={INNER_PATH}
-        fill="none"
-        stroke={`url(#plasma-${uid})`}
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeDasharray="18 30"
-        filter={`url(#glow-${uid})`}
-      />
-
       <g opacity="0.7">
         {CELLS.map((cell, index) => (
           <ellipse
@@ -123,32 +104,10 @@ export function BloodstreamVisual({ label, className }: BloodstreamVisualProps) 
             ry={cell.ry}
             transform={`rotate(${cell.rotate} ${cell.x} ${cell.y})`}
             fill={`url(#cell-${uid})`}
-            opacity={reducedMotion ? 0.9 : 0.22}
+            opacity={0.58}
           />
         ))}
       </g>
-
-      {!reducedMotion &&
-        CELLS.map((cell, index) => (
-          <g key={`flow-${index}`}>
-            <ellipse
-              rx={cell.rx}
-              ry={cell.ry}
-              fill={`url(#cell-${uid})`}
-              stroke="var(--color-cell-bright)"
-              strokeOpacity="0.45"
-              strokeWidth="1.5"
-            >
-              <animateMotion
-                dur={cell.duration}
-                begin={cell.begin}
-                repeatCount="indefinite"
-                rotate={String(cell.rotate)}
-                path={FLOW_PATHS[cell.path]}
-              />
-            </ellipse>
-          </g>
-        ))}
 
       <g fill="none" stroke="var(--color-cell-bright)" opacity="0.5">
         <circle cx="86" cy="294" r="18" />

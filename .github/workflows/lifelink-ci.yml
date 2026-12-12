@@ -245,6 +245,4 @@ jobs:
           name: lifelink-chromium-e2e-evidence
           path: |
             project/frontend/test-results/
-            project/docs/evidence/PLAYWRIGHT_RESULTS.json
-            project/docs/evidence/screenshots/*.png
           if-no-files-found: ignore

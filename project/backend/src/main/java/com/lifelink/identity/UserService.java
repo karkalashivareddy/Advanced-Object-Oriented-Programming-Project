@@ -4,20 +4,30 @@ import com.lifelink.audit.AuditService;
 import com.lifelink.common.PageResponse;
 import com.lifelink.common.exception.ResourceNotFoundException;
 import com.lifelink.common.exception.UnauthorizedOperationException;
+import com.lifelink.common.exception.ValidationException;
 import com.lifelink.identity.dto.AuthDtos.UserView;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final long MAX_OFFSET = 100_000;
+    private static final int MAX_SEARCH_LENGTH = 100;
+    private static final Set<String> ALLOWED_SORTS = Set.of("id", "email", "fullName", "status", "createdAt", "updatedAt");
+
     private final UserRepository userRepository;
     private final OrganizationMembershipRepository membershipRepository;
     private final TenantAccessService tenantAccess;
@@ -46,32 +56,56 @@ public class UserService {
     public PageResponse<UserView> list(String search, Pageable pageable) {
         AuthenticatedUser actor = tenantAccess.currentUser();
         tenantAccess.requirePermission(Permission.USER_READ);
+        Pageable boundedPageable = boundedPageable(pageable);
+        String normalizedSearch = normalizeSearch(search);
         if (actor.isPlatformAdmin()) {
-            Page<User> page = search == null || search.isBlank()
-                    ? userRepository.findAll(pageable)
-                    : userRepository.findByEmailContainingIgnoreCaseOrFullNameContainingIgnoreCase(search, search, pageable);
+            Page<User> page = normalizedSearch == null
+                    ? userRepository.findAll(boundedPageable)
+                    : userRepository.findByEmailContainingIgnoreCaseOrFullNameContainingIgnoreCase(
+                            normalizedSearch, normalizedSearch, boundedPageable);
             return PageResponse.from(page, authService::toView);
         }
 
         Set<Long> manageableOrganizations = manageableOrganizationIds(actor);
         if (manageableOrganizations.isEmpty()) {
-            return new PageResponse<>(List.of(), pageable.getPageNumber(), pageable.getPageSize(), 0, 0);
+            return new PageResponse<>(List.of(), boundedPageable.getPageNumber(), boundedPageable.getPageSize(), 0, 0);
         }
-        Set<Long> visibleUserIds = manageableOrganizations.stream()
-                .flatMap(organizationId -> membershipRepository.findByOrganizationId(organizationId).stream())
-                .map(membership -> membership.getUser().getId())
-                .collect(Collectors.toSet());
-        List<User> candidates = search == null || search.isBlank()
-                ? userRepository.findAll(Pageable.unpaged()).getContent()
-                : userRepository.findByEmailContainingIgnoreCaseOrFullNameContainingIgnoreCase(
-                        search, search, Pageable.unpaged()).getContent();
-        List<User> visible = candidates.stream()
-                .filter(user -> visibleUserIds.contains(user.getId()))
-                .toList();
-        int from = (int) Math.min(pageable.getOffset(), visible.size());
-        int to = Math.min(from + pageable.getPageSize(), visible.size());
-        Page<User> page = new PageImpl<>(visible.subList(from, to), pageable, visible.size());
+        Page<User> page = userRepository.findByMembershipOrganizations(manageableOrganizations,
+                normalizedSearch, boundedPageable);
         return PageResponse.from(page, authService::toView);
+    }
+
+    private Pageable boundedPageable(Pageable requested) {
+        int pageNumber = requested == null || requested.isUnpaged() ? 0 : requested.getPageNumber();
+        int requestedSize = requested == null || requested.isUnpaged() ? DEFAULT_PAGE_SIZE : requested.getPageSize();
+        int pageSize = Math.max(1, Math.min(requestedSize, MAX_PAGE_SIZE));
+        if ((long) pageNumber * pageSize > MAX_OFFSET) {
+            throw new ValidationException("User listing page is too far from the start",
+                    Map.of("page", "must resolve to an offset of " + MAX_OFFSET + " or less"));
+        }
+
+        List<Sort.Order> orders = new ArrayList<>();
+        if (requested != null && requested.isPaged()) requested.getSort().forEach(order -> {
+            if (!ALLOWED_SORTS.contains(order.getProperty())) {
+                throw new ValidationException("Unsupported user sort field",
+                        Map.of("sort", "must be one of " + String.join(", ", ALLOWED_SORTS)));
+            }
+            orders.add(order);
+        });
+        if (orders.stream().noneMatch(order -> order.getProperty().equals("id"))) {
+            orders.add(Sort.Order.asc("id"));
+        }
+        return PageRequest.of(pageNumber, pageSize, Sort.by(orders));
+    }
+
+    private String normalizeSearch(String search) {
+        if (search == null || search.isBlank()) return null;
+        String normalized = search.trim();
+        if (normalized.length() > MAX_SEARCH_LENGTH) {
+            throw new ValidationException("User search is too long",
+                    Map.of("search", "must be at most " + MAX_SEARCH_LENGTH + " characters"));
+        }
+        return normalized.toLowerCase(Locale.ROOT);
     }
 
     @Transactional

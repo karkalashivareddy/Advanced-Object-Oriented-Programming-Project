@@ -40,6 +40,7 @@ import type {
   EmergencyRequestDetail,
   EmergencyRequestView,
 } from '@/types/domain';
+import type { PageResponse } from '@/types/api';
 
 interface Candidate extends AllocationCandidateView {
   selected: boolean;
@@ -125,7 +126,7 @@ export function AllocationsPage() {
 
   const requestsQuery = useQuery({
     queryKey: ['requests', 'list', ''],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests'),
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', { query: { page: 0, size: 100 } }),
     enabled: auth.hasPermission(PERMISSIONS.REQUEST_READ),
   });
 
@@ -287,7 +288,7 @@ export function AllocationsPage() {
               onChange={(event) => setSelectedRequest(event.target.value)}
             >
               <option value="">Select a request…</option>
-              {(requestsQuery.data ?? []).map((item) => (
+              {(requestsQuery.data?.content ?? []).map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.requestNumber} · {humanize(item.status)} · {humanize(item.priority)} · {item.quantity} units
                 </option>

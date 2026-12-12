@@ -1,14 +1,32 @@
 # LifeLink Test Strategy
 
-Date: 24 November 2026, with a 27 November 2026 current-gate addendum. This
-document describes the suites that exist in the current tree and how to run
-them. The 24 November counts below are retained as the suite-design snapshot;
-they are superseded by the current record in
-[`TEST_RESULTS.md`](TEST_RESULTS.md): backend **135 tests run, 0 failures, 0
-errors, 8 skipped** (Docker-dependent PostgreSQL Testcontainers), frontend
-**54 tests in 11 files**, **46 Playwright executions**, standalone and browser
-STOMP evidence, and H2/Compose probes. Historical Phase 2 counts remain
-preserved in dated review records.
+Historical suite-design snapshot dated 24 November 2026, with a 27 November
+addendum. The counts and environment notes in the original sections below are
+preserved as dated evidence and are superseded by the current-status section
+that follows and [`TEST_RESULTS.md`](TEST_RESULTS.md). The strategy descriptions
+remain useful, but must not be read as current execution results.
+
+## Current verification status — 12 December 2026
+
+Current local verification was run on branch `release/lifelink-readiness-2026-12`,
+based at HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14`, with uncommitted working
+tree changes. Maven was explicitly run with Temurin Java 21.0.13.1 and Maven
+3.9.11.
+
+| Gate | Current result |
+| --- | --- |
+| Backend Maven verify | 177 tests; 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`, including MongoDB/PostgreSQL Testcontainers tests. |
+| Frontend unit tests | 59 tests across 14 files; all passed. Typecheck and production build passed. |
+| Browser suite | 50/50 Playwright tests passed across Chrome and Edge against a disposable seeded MongoDB-backed API. |
+| Authenticated accessibility | 46 role/route combinations scanned in each browser (92 scans total); zero axe WCAG A/AA violations. Automated results do not certify WCAG conformance. |
+| MongoDB lifecycle integration | Donor-to-delivery API integration passed against a disposable replica set. This is API integration evidence, not a single full browser workflow. |
+| Containers and security | Source-built backend/frontend images and Trivy scans passed; see [`TEST_RESULTS.md`](TEST_RESULTS.md) for image IDs and scan details. |
+| Lighthouse | Three mobile landing runs scored 71, 68, and 70 (median 70); the 90 target is unmet. Lab INP was not reported. |
+| Hosted CI | No workflow run exists for the uncommitted working tree. The latest hosted checks are tied to an earlier commit. |
+
+These are local results, not a production deployment or clinical/legal review.
+The full dated evidence and remaining limitations are recorded in
+[`TEST_RESULTS.md`](TEST_RESULTS.md).
 
 Status labels: **V** verified · **I** implemented but not runtime-verified ·
 **N** not implemented · **B** blocked by environment/scope. The final-tree

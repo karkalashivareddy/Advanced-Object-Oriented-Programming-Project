@@ -55,7 +55,7 @@ export function LifelinePath({ variant = 'divider', label, className }: Lifeline
 
       <path className="lifeline-path__bed" d={path} />
       <path className="lifeline-path__glow" d={path} filter={`url(#${glowId})`} />
-      <path className="lifeline-path__trace" d={path} stroke={`url(#${gradientId})`} pathLength="1" />
+      <path className="lifeline-path__trace" d={path} stroke={`url(#${gradientId})`} />
       {!isStatus && <circle className="lifeline-path__node" cx="306" cy="96" r="5" />}
       {!isStatus && <circle className="lifeline-path__node lifeline-path__node--late" cx="890" cy="54" r="4" />}
     </svg>

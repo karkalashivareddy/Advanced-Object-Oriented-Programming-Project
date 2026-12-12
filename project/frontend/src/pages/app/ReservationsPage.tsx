@@ -43,6 +43,7 @@ import type {
   BloodUnitView,
   EmergencyRequestDetail,
   EmergencyRequestView,
+  OrganizationView,
   ReservationView,
 } from '@/types/domain';
 
@@ -50,8 +51,6 @@ interface CreateForm {
   unitId: string;
   requestId: string;
 }
-
-type ReservationSortKey = 'id' | 'unitNumber' | 'status' | 'expiresAt' | 'confirmedAt';
 
 const EMPTY_FORM: CreateForm = { unitId: '', requestId: '' };
 
@@ -86,6 +85,8 @@ export function ReservationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
   const [status, setStatus] = useState('');
   const [organizationFilter, setOrganizationFilter] = useState('');
   const [unitFilter, setUnitFilter] = useState('');
@@ -119,11 +120,32 @@ export function ReservationsPage() {
     }
   };
 
-  // The list endpoint returns every reservation visible to the caller; filters
-  // and sorting below operate on those server records without guessing data.
   const reservationsQuery = useQuery({
-    queryKey: ['reservations', 'list'],
-    queryFn: () => api.get<ReservationView[]>('/reservations'),
+    queryKey: ['reservations', 'list', page, status, organizationFilter, unitFilter, requestFilter, debouncedSearch, sort],
+    queryFn: () => api.get<PageResponse<ReservationView>>('/reservations', {
+      query: {
+        page,
+        size: pageSize,
+        ...(status ? { status } : {}),
+        ...(organizationFilter ? { organizationId: organizationFilter } : {}),
+        ...(unitFilter && /^\d+$/.test(unitFilter) ? { unitId: unitFilter } : {}),
+        ...(requestFilter && /^\d+$/.test(requestFilter) ? { requestId: requestFilter } : {}),
+        ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+        sort: `${sort.key},${sort.direction}`,
+      },
+    }),
+  });
+
+  useEffect(() => setPage(0), [status, organizationFilter, unitFilter, requestFilter, debouncedSearch, sort]);
+  useEffect(() => {
+    const totalPages = reservationsQuery.data?.totalPages;
+    if (totalPages !== undefined && totalPages > 0 && page >= totalPages) setPage(totalPages - 1);
+  }, [page, reservationsQuery.data?.totalPages]);
+
+  const organizationsQuery = useQuery({
+    queryKey: ['organizations', 'reservation-filter-options'],
+    queryFn: () => api.get<PageResponse<OrganizationView>>('/organizations', { query: { page: 0, size: 100 } }),
+    enabled: auth.hasPermission(PERMISSIONS.ORGANIZATION_READ),
   });
 
   const detailQuery = useQuery({
@@ -158,13 +180,13 @@ export function ReservationsPage() {
   // server-filtered queries for the states that may be reserved.
   const approvedRequestsQuery = useQuery({
     queryKey: ['requests', 'list', 'APPROVED'],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests', { query: { status: 'APPROVED' } }),
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', { query: { page: 0, size: 100, status: 'APPROVED' } }),
     enabled: createOpen && auth.hasPermission(PERMISSIONS.REQUEST_READ),
   });
 
   const allocatingRequestsQuery = useQuery({
     queryKey: ['requests', 'list', 'ALLOCATING'],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests', { query: { status: 'ALLOCATING' } }),
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', { query: { page: 0, size: 100, status: 'ALLOCATING' } }),
     enabled: createOpen && auth.hasPermission(PERMISSIONS.REQUEST_READ),
   });
 
@@ -231,61 +253,23 @@ export function ReservationsPage() {
     setCreateOpen(true);
   };
 
-  const allReservations = reservationsQuery.data ?? [];
-  const term = debouncedSearch.trim().toLowerCase();
-  const reservations = useMemo(() => {
-    const filtered = allReservations.filter((reservation) => {
-      const matchesTerm =
-        !term ||
-        `${reservation.publicId ?? ''} ${reservation.unitNumber ?? ''} ${reservation.id} ${reservation.unitId} ${reservation.requestId}`
-          .toLowerCase()
-          .includes(term);
-      const matchesUnit = !/^\d+$/.test(unitFilter) || reservation.unitId === Number(unitFilter);
-      const matchesRequest = !/^\d+$/.test(requestFilter) || reservation.requestId === Number(requestFilter);
-      const matchesOrg = !organizationFilter || String(reservation.organizationId) === organizationFilter;
-      return matchesTerm && (!status || reservation.status.toUpperCase() === status) && matchesUnit && matchesRequest && matchesOrg;
-    });
-    return [...filtered].sort((a, b) => {
-      let result = 0;
-      switch (sort.key as ReservationSortKey) {
-        case 'unitNumber':
-          result = (a.unitNumber ?? '').localeCompare(b.unitNumber ?? '');
-          break;
-        case 'status':
-          result = a.status.localeCompare(b.status);
-          break;
-        case 'expiresAt':
-          result = new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime();
-          break;
-        case 'confirmedAt':
-          result = new Date(a.confirmedAt ?? 0).getTime() - new Date(b.confirmedAt ?? 0).getTime();
-          break;
-        default:
-          result = a.id - b.id;
-      }
-      return sort.direction === 'asc' ? result : -result;
-    });
-  }, [allReservations, organizationFilter, requestFilter, sort, status, term, unitFilter]);
-
-  const organizationOptions = useMemo(() => {
-    const ids = new Set<number>(allReservations.map((item) => item.organizationId));
-    auth.user?.memberships.forEach((item) => ids.add(item.organizationId));
-    return [...ids].map((id) => ({
-      id,
-      label: auth.user?.memberships.find((item) => item.organizationId === id)?.organizationName ?? `Organization #${id}`,
-    }));
-  }, [allReservations, auth.user]);
-
-  const activeCount = allReservations.filter((item) => item.status.toUpperCase() === 'ACTIVE').length;
-  const urgentCount = allReservations.filter((item) => {
+  const reservationsPage = reservationsQuery.data;
+  const reservations = reservationsPage?.content ?? [];
+  const activeCount = reservations.filter((item) => item.status.toUpperCase() === 'ACTIVE').length;
+  const urgentCount = reservations.filter((item) => {
     const state = countdown(item.expiresAt, now);
     return !state.expired && state.urgent && ['ACTIVE', 'CONFIRMED'].includes(item.status.toUpperCase());
   }).length;
-  const confirmedCount = allReservations.filter((item) => item.status.toUpperCase() === 'CONFIRMED').length;
+  const confirmedCount = reservations.filter((item) => item.status.toUpperCase() === 'CONFIRMED').length;
+
+  const organizationOptions = useMemo(
+    () => (organizationsQuery.data?.content ?? []).map((organization) => ({ id: organization.id, label: organization.name })),
+    [organizationsQuery.data],
+  );
 
   const availableUnits = unitOptionsQuery.data?.content ?? [];
   const selectableRequests = useMemo(
-    () => [...(approvedRequestsQuery.data ?? []), ...(allocatingRequestsQuery.data ?? [])],
+    () => [...(approvedRequestsQuery.data?.content ?? []), ...(allocatingRequestsQuery.data?.content ?? [])],
     [approvedRequestsQuery.data, allocatingRequestsQuery.data],
   );
 
@@ -312,7 +296,6 @@ export function ReservationsPage() {
     {
       key: 'unitNumber',
       header: 'Unit',
-      sortable: true,
       render: (reservation) => reservation.unitNumber ?? `#${reservation.unitId}`,
     },
     { key: 'status', header: 'Status', sortable: true, render: (reservation) => <StatusBadge status={reservation.status} /> },
@@ -392,9 +375,9 @@ export function ReservationsPage() {
       />
 
       <Grid columns="stats">
-        <StatCard label="Active holds" value={activeCount} hint={`${allReservations.length} total in view`} />
-        <StatCard label="Expiring within 10 min" value={urgentCount} hint="Live countdown" />
-        <StatCard label="Confirmed" value={confirmedCount} hint="Ready for dispatch" />
+        <StatCard label="Active holds on page" value={activeCount} hint="Current result page" />
+        <StatCard label="Urgent on page" value={urgentCount} hint="Expiring within 10 minutes" />
+        <StatCard label="Confirmed on page" value={confirmedCount} hint="Current result page" />
       </Grid>
 
       <div style={{ marginTop: 18 }}>
@@ -404,6 +387,10 @@ export function ReservationsPage() {
           columns={columns}
           rows={reservations}
           loading={reservationsQuery.isPending}
+          page={page}
+          size={pageSize}
+          totalElements={reservationsPage?.totalElements ?? 0}
+          onPageChange={setPage}
           sort={sort}
           onSort={handleSort}
           onRowClick={(reservation) => setSelectedId(reservation.id)}

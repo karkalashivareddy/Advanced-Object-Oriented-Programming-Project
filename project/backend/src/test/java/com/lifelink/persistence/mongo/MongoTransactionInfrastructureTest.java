@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -142,6 +143,38 @@ class MongoTransactionInfrastructureTest {
             }
             assertThat(identifiers).hasSize(50);
             assertThat(identifiers).contains(1L, 50L);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentTransactionsCanAllocateIdsWithoutContendingOnTheSequenceDocument() throws Exception {
+        String sequenceName = "TransactionalProbe-" + UUID.randomUUID();
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<Long>> allocated = new ArrayList<>();
+            for (int attempt = 0; attempt < 8; attempt++) {
+                allocated.add(executor.submit(() -> {
+                    start.await();
+                    return new TransactionTemplate(transactionManager).execute(status -> {
+                        long id = sequenceGenerator.next(sequenceName);
+                        mongoTemplate.insert(new TransactionProbe("sequence-" + id, "concurrent"), COLLECTION);
+                        return id;
+                    });
+                }));
+            }
+            start.countDown();
+            Set<Long> identifiers = new HashSet<>();
+            for (Future<Long> future : allocated) {
+                identifiers.add(future.get());
+            }
+            assertThat(identifiers).hasSize(8);
+            assertThat(mongoTemplate.count(
+                    org.springframework.data.mongodb.core.query.Query.query(
+                            org.springframework.data.mongodb.core.query.Criteria.where("state").is("concurrent")),
+                    COLLECTION)).isEqualTo(8);
         } finally {
             executor.shutdownNow();
         }

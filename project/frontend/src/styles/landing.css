@@ -43,7 +43,6 @@
   height: 70vw;
   border-radius: 50%;
   background: radial-gradient(circle, rgb(200 16 46 / 18%), transparent 68%);
-  animation: ll-cell-drift var(--motion-flow) var(--ease-in-out) infinite;
 }
 
 .landing-ambient__thread {
@@ -52,8 +51,7 @@
   left: 8%;
   width: 1px;
   background: linear-gradient(180deg, transparent, rgb(255 82 99 / 34%), transparent);
-  transform: translate3d(0, -12px, 0);
-  animation: ll-flow 12s var(--ease-in-out) infinite alternate;
+  transform: none;
 }
 
 .cursor-halo {
@@ -943,9 +941,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-ambient__wash,
-  .landing-ambient__thread,
-  .bloodstream-visual__flow,
   .cell-field__cell,
   .journey-vessel__line::after {
     animation: none !important;

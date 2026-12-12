@@ -1,9 +1,31 @@
-# AOOP Implementation Map — LifeLink Current Tree
+# AOOP Implementation Map — LifeLink
 
-**Date:** 27 November 2026  
-**Branch:** `feature/lifelink-bloodstream-experience`  
-**Working-tree HEAD:** `566e14071675716c9b507e8df37751a92fd139cf`  
-**Status:** current evidence map for the uncommitted redesign increment. This document maps **code that exists**, not a planned architecture. Earlier dated mappings are preserved in [`../academic/AOOP_CONCEPT_MAPPING.md`](../academic/AOOP_CONCEPT_MAPPING.md) and [`../academic/AOOP_SYLLABUS_IMPLEMENTATION_MATRIX.md`](../academic/AOOP_SYLLABUS_IMPLEMENTATION_MATRIX.md).
+## Current status — 12 December 2026
+
+The implementation represented by this repository is Java 21 / Spring Boot
+4.2.0 with React 19 / TypeScript 5.9, using MongoDB as the active Compose
+runtime. The local branch is `release/lifelink-readiness-2026-12`, based at
+HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14`; changes are uncommitted.
+
+Current verification: Maven `verify` passed 177 tests with no failures, errors,
+or skips; frontend unit tests passed 59/59 and typecheck/build passed; Playwright
+passed 50/50 across Chrome and Edge; and 92 authenticated role/route axe scans
+reported zero violations. A MongoDB donor-to-delivery API integration test
+passed. These results do not establish clinical validation, full WCAG
+conformance, production deployment, or hosted CI for the working tree. See
+[`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md) for the dated record.
+
+The implementation map below is retained as a **27 November 2026 snapshot**.
+Its original branch, HEAD, framework version, and test counts are historical;
+the map of concepts and code relationships has not been independently
+re-audited here against every current source file.
+
+**Historical snapshot:** 27 November 2026 · Branch `feature/lifelink-bloodstream-experience` · HEAD `566e14071675716c9b507e8df37751a92fd139cf`.
+
+This evidence map described the uncommitted redesign increment. It maps **code
+that existed in that snapshot**, not a planned architecture. Earlier dated
+mappings are preserved in [`../academic/AOOP_CONCEPT_MAPPING.md`](../academic/AOOP_CONCEPT_MAPPING.md)
+and [`../academic/AOOP_SYLLABUS_IMPLEMENTATION_MATRIX.md`](../academic/AOOP_SYLLABUS_IMPLEMENTATION_MATRIX.md).
 
 > **Nearby donor discovery is an operational assistance feature. Final donor eligibility, blood compatibility and clinical decisions require authorized clinical verification.**
 

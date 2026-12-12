@@ -4,6 +4,8 @@ import com.lifelink.audit.AuditService;
 import com.lifelink.common.exception.BusinessRuleViolationException;
 import com.lifelink.common.exception.ResourceNotFoundException;
 import com.lifelink.common.exception.UnauthorizedOperationException;
+import com.lifelink.common.exception.ValidationException;
+import com.lifelink.common.PageResponse;
 import com.lifelink.dispatch.dto.DispatchDtos.CreateRequest;
 import com.lifelink.dispatch.dto.DispatchDtos.DeliveryRequest;
 import com.lifelink.dispatch.dto.DispatchDtos.IncidentRequest;
@@ -27,12 +29,24 @@ import com.lifelink.reservation.IdempotencyStore;
 import com.lifelink.reservation.ReservationService.Idempotency;
 import java.time.Instant;
 import java.util.List;
+import java.util.Collection;
+import java.util.ArrayList;
+import java.util.Set;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DispatchService {
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final long MAX_OFFSET = 100_000;
+    private static final int MAX_SEARCH_LENGTH = 100;
+    private static final Set<String> ALLOWED_LIST_SORTS = Set.of("id", "status", "dispatchedAt", "deliveredAt");
     private final DispatchRepository repository;
     private final ReservationRepository reservationRepository;
     private final EmergencyRequestRepository requestRepository;
@@ -63,14 +77,55 @@ public class DispatchService {
     }
 
     @Transactional(readOnly = true)
-    public List<View> list() {
+    public PageResponse<View> list(Dispatch.Status status, Long organizationId, Long reservationId, Long requestId,
+                                   String search, Pageable requested) {
+        tenantAccess.requirePermission(Permission.DISPATCH_READ);
         AuthenticatedUser user = tenantAccess.currentUser();
-        return repository.findAll().stream()
-                .filter(dispatch -> user.isPlatformAdmin()
-                        || (user.belongsTo(dispatch.getOrganization().getId())
-                        && user.hasPermissionForOrganization(Permission.DISPATCH_READ,
-                                dispatch.getOrganization().getId())))
-                .map(View::of).toList();
+        Pageable pageable = boundedPageable(requested);
+        String normalizedSearch = normalizeSearch(search);
+        Page<Dispatch> page;
+        if (user.isPlatformAdmin()) {
+            page = repository.findPageUnscoped(status, organizationId, reservationId, requestId,
+                    normalizedSearch, pageable);
+        } else {
+            Collection<Long> readableOrganizations = user.organizationIds().stream()
+                    .filter(id -> user.hasPermissionForOrganization(Permission.DISPATCH_READ, id)).toList();
+            if (readableOrganizations.isEmpty()) return PageResponse.from(Page.empty(pageable), View::of);
+            page = repository.findPageByOrganizations(readableOrganizations, status, organizationId,
+                    reservationId, requestId, normalizedSearch, pageable);
+        }
+        return PageResponse.from(page, View::of);
+    }
+
+    private Pageable boundedPageable(Pageable requested) {
+        int number = requested == null || requested.isUnpaged() ? 0 : requested.getPageNumber();
+        int size = requested == null || requested.isUnpaged() ? DEFAULT_PAGE_SIZE
+                : Math.max(1, Math.min(requested.getPageSize(), MAX_PAGE_SIZE));
+        if ((long) number * size > MAX_OFFSET) {
+            throw new ValidationException("Dispatch listing page is too far from the start",
+                    java.util.Map.of("page", "must resolve to an offset of " + MAX_OFFSET + " or less"));
+        }
+        List<Sort.Order> orders = new ArrayList<>();
+        if (requested != null && requested.isPaged()) requested.getSort().forEach(order -> {
+            if (!ALLOWED_LIST_SORTS.contains(order.getProperty())) {
+                throw new ValidationException("Unsupported dispatch sort field",
+                        java.util.Map.of("sort", "must be one of id, status, dispatchedAt, deliveredAt"));
+            }
+            orders.add(order);
+        });
+        if (orders.isEmpty()) orders.add(Sort.Order.desc("dispatchedAt"));
+        if (orders.stream().noneMatch(order -> order.getProperty().equals("id"))) orders.add(Sort.Order.desc("id"));
+        return PageRequest.of(number, size, Sort.by(orders));
+    }
+
+    private String normalizeSearch(String search) {
+        if (search == null || search.isBlank()) return null;
+        String value = search.trim();
+        if (value.length() > MAX_SEARCH_LENGTH) {
+            throw new ValidationException("Dispatch search is too long",
+                    java.util.Map.of("search", "must be at most " + MAX_SEARCH_LENGTH + " characters"));
+        }
+        return value;
     }
 
     @Transactional(readOnly = true)

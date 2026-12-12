@@ -6,6 +6,11 @@ Playwright's `chrome` channel (no browser download and no new dependencies),
 visits every public and authenticated route at five viewports, records machine
 checks, and writes screenshot evidence before and after the run.
 
+The route-motion check now requires navigation to remain free of page-level
+loading overlays, view-transition effects, and animated page-entry effects. The
+landing vessel and cell artwork are static. Lazy imports retain an announced
+`Loading page…` fallback while a page module is fetched.
+
 ## Prerequisites
 
 - Frontend dev server reachable at `http://127.0.0.1:5173` (or set

@@ -7,9 +7,17 @@ import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "dispatches")
+@CompoundIndexes({
+        @CompoundIndex(name = "ix_dispatch_org_status_departed",
+                def = "{'organizationId': 1, 'status': 1, 'dispatchedAt': -1, '_id': -1}"),
+        @CompoundIndex(name = "ix_dispatch_org_status_delivered",
+                def = "{'organizationId': 1, 'status': 1, 'deliveredAt': 1, '_id': 1}")
+})
 class DispatchDocument {
     @Id private Long id;
     private String publicId;

@@ -173,10 +173,12 @@ class SchemaAndApiIntegrationTest {
         HttpHeaders headers = authHeaders(token);
 
         JsonNode requests = rest.exchange(
-                "/api/v1/emergency-requests?status=APPROVED", HttpMethod.GET,
+                "/api/v1/emergency-requests?status=APPROVED&page=0&size=20", HttpMethod.GET,
                 new HttpEntity<>(headers), JsonNode.class).getBody();
-        assertTrue(requests.get("data").size() > 0);
-        long requestId = requests.get("data").get(0).get("id").asLong();
+        assertNotNull(requests);
+        JsonNode requestContent = requests.get("data").get("content");
+        assertTrue(requestContent.size() > 0);
+        long requestId = requestContent.get(0).get("id").asLong();
 
         JsonNode units = rest.exchange(
                 "/api/v1/inventory?bloodGroup=O_POSITIVE&componentType=WHOLE_BLOOD&status=AVAILABLE&size=20",

@@ -5,10 +5,14 @@ import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "organization_memberships")
-@CompoundIndex(name = "uq_membership_user_org", def = "{'userId': 1, 'organizationId': 1}", unique = true)
+@CompoundIndexes({
+        @CompoundIndex(name = "uq_membership_user_org", def = "{'userId': 1, 'organizationId': 1}", unique = true),
+        @CompoundIndex(name = "ix_membership_org_user", def = "{'organizationId': 1, 'userId': 1}")
+})
 public class OrganizationMembershipDocument {
     @Id
     private Long id;

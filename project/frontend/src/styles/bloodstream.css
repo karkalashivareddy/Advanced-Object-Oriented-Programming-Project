@@ -219,14 +219,6 @@
   height: 100%;
 }
 
-.bloodstream-visual__flow {
-  animation: bloodstream-flow var(--motion-flow) linear infinite;
-}
-
-@keyframes bloodstream-flow {
-  to { stroke-dashoffset: -240; }
-}
-
 .hero-vessel-card__top {
   position: absolute;
   inset: var(--space-4) var(--space-4) auto;
@@ -677,10 +669,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bloodstream-visual__flow {
-    animation: none;
-  }
-
   .bloodstream-page .feature-card:hover {
     transform: none;
   }

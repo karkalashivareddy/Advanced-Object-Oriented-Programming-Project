@@ -48,6 +48,11 @@ RUN printf '%s\n' \
       '        server_name _;' \
       '        root /usr/share/nginx/html;' \
       '        index index.html;' \
+      '        add_header X-Content-Type-Options "nosniff" always;' \
+      '        add_header X-Frame-Options "DENY" always;' \
+      '        add_header Referrer-Policy "strict-origin-when-cross-origin" always;' \
+      '        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;' \
+      '        add_header Content-Security-Policy "default-src '\''self'\''; base-uri '\''self'\''; object-src '\''none'\''; frame-ancestors '\''none'\''; form-action '\''self'\''; script-src '\''self'\''; style-src '\''self'\'' '\''unsafe-inline'\''; img-src '\''self'\'' data: blob:; font-src '\''self'\'' data:; connect-src '\''self'\'' ws: wss:; worker-src '\''self'\'' blob:; manifest-src '\''self'\''" always;' \
       '' \
       '        # SPA history fallback so client-side routes work on refresh.' \
       '        location / {' \
@@ -88,7 +93,7 @@ RUN printf '%s\n' \
       '' \
       '        location = /healthz {' \
       '            access_log off;' \
-      '            add_header Content-Type text/plain;' \
+      '            default_type text/plain;' \
       '            return 200 "ok\n";' \
       '        }' \
       '    }' \

@@ -47,8 +47,6 @@ import type {
 } from '@/types/domain';
 
 type DialogKind = 'create' | 'depart' | 'deliver' | 'incident' | null;
-type DispatchSortKey = 'id' | 'status' | 'assignedStaff' | 'dispatchedAt' | 'deliveredAt';
-
 function formatFreshness(updatedAt: number, now: number): string {
   if (!updatedAt) return 'awaiting first sync';
   const seconds = Math.max(0, Math.round((now - updatedAt) / 1000));
@@ -66,6 +64,8 @@ export function DispatchPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
+  const [page, setPage] = useState(0);
+  const pageSize = 20;
   const [status, setStatus] = useState('');
   const [organizationFilter, setOrganizationFilter] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'dispatchedAt', direction: 'desc' });
@@ -87,9 +87,24 @@ export function DispatchPage() {
   }, []);
 
   const dispatchQuery = useQuery({
-    queryKey: ['dispatches', 'list'],
-    queryFn: () => api.get<DispatchView[]>('/dispatches'),
+    queryKey: ['dispatches', 'list', page, status, organizationFilter, debouncedSearch, sort],
+    queryFn: () => api.get<PageResponse<DispatchView>>('/dispatches', {
+      query: {
+        page,
+        size: pageSize,
+        ...(status ? { status } : {}),
+        ...(organizationFilter ? { organizationId: organizationFilter } : {}),
+        ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+        sort: `${sort.key},${sort.direction}`,
+      },
+    }),
   });
+
+  useEffect(() => setPage(0), [status, organizationFilter, debouncedSearch, sort]);
+  useEffect(() => {
+    const totalPages = dispatchQuery.data?.totalPages;
+    if (totalPages !== undefined && totalPages > 0 && page >= totalPages) setPage(totalPages - 1);
+  }, [dispatchQuery.data?.totalPages, page]);
 
   const detailQuery = useQuery({
     queryKey: ['dispatches', 'detail', selectedId],
@@ -98,14 +113,16 @@ export function DispatchPage() {
   });
 
   const reservationsQuery = useQuery({
-    queryKey: ['reservations', 'list'],
-    queryFn: () => api.get<ReservationView[]>('/reservations'),
+    queryKey: ['reservations', 'dispatch-picker'],
+    queryFn: () => api.get<PageResponse<ReservationView>>('/reservations', {
+      query: { page: 0, size: 100, status: 'CONFIRMED', sort: 'expiresAt,asc' },
+    }),
     enabled: auth.hasPermission(PERMISSIONS.RESERVATION_READ) || dialog === 'create',
   });
 
   const requestsQuery = useQuery({
-    queryKey: ['requests', 'list', ''],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests'),
+    queryKey: ['requests', 'dispatch-context', 0, 100],
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', { query: { page: 0, size: 100 } }),
     enabled: auth.hasPermission(PERMISSIONS.REQUEST_READ),
   });
 
@@ -200,12 +217,12 @@ export function DispatchPage() {
   };
 
   const requestsMap = useMemo(
-    () => new Map((requestsQuery.data ?? []).map((item) => [item.id, item])),
+    () => new Map((requestsQuery.data?.content ?? []).map((item) => [item.id, item])),
     [requestsQuery.data],
   );
 
   const reservationsMap = useMemo(
-    () => new Map((reservationsQuery.data ?? []).map((item) => [item.id, item])),
+    () => new Map((reservationsQuery.data?.content ?? []).map((item) => [item.id, item])),
     [reservationsQuery.data],
   );
 
@@ -223,57 +240,19 @@ export function DispatchPage() {
     );
   };
 
-  const allDispatches = dispatchQuery.data ?? [];
-  const term = debouncedSearch.trim().toLowerCase();
-  const dispatches = useMemo(() => {
-    const filtered = allDispatches.filter((dispatch) => {
-      const matchesTerm =
-        !term ||
-        `${dispatch.publicId ?? ''} ${dispatch.id} ${dispatch.reservationId} ${dispatch.requestId} ${dispatch.assignedStaff} ${dispatch.recipientName ?? ''}`
-          .toLowerCase()
-          .includes(term);
-      const matchesOrg = !organizationFilter ||
-        String(dispatch.organizationId) === organizationFilter ||
-        String(requestsMap.get(dispatch.requestId)?.organizationId ?? '') === organizationFilter;
-      return matchesTerm && (!status || dispatch.status.toUpperCase() === status) && matchesOrg;
-    });
-    return [...filtered].sort((a, b) => {
-      let result = 0;
-      switch (sort.key as DispatchSortKey) {
-        case 'status':
-          result = a.status.localeCompare(b.status);
-          break;
-        case 'assignedStaff':
-          result = a.assignedStaff.localeCompare(b.assignedStaff);
-          break;
-        case 'dispatchedAt':
-          result = new Date(a.dispatchedAt ?? 0).getTime() - new Date(b.dispatchedAt ?? 0).getTime();
-          break;
-        case 'deliveredAt':
-          result = new Date(a.deliveredAt ?? 0).getTime() - new Date(b.deliveredAt ?? 0).getTime();
-          break;
-        default:
-          result = a.id - b.id;
-      }
-      return sort.direction === 'asc' ? result : -result;
-    });
-  }, [allDispatches, organizationFilter, requestsMap, sort, status, term]);
+  const dispatchPage = dispatchQuery.data;
+  const allDispatches = dispatchPage?.content ?? [];
+  const dispatches = allDispatches;
 
   const organizationOptions = useMemo(() => {
-    const ids = new Set<number>();
-    allDispatches.forEach((dispatch) => {
-      ids.add(dispatch.organizationId);
-      const requestOrg = requestsMap.get(dispatch.requestId)?.organizationId;
-      if (requestOrg) ids.add(requestOrg);
-    });
-    return [...ids].map((id) => ({ id, label: organizationName(id) }));
-  }, [allDispatches, organizationName, organizationsMap, requestsMap]);
+    return [...organizationsMap.values()].map((organization) => ({ id: organization.id, label: organization.name }));
+  }, [organizationsMap]);
 
   const columns: DataTableColumn<DispatchView>[] = [
     {
       key: 'id',
       header: 'Dispatch',
-      sortable: true,
+    sortable: true,
       render: (dispatch) => (
         <div>
           <div className="table-cell-strong mono">{dispatch.publicId ?? `DSP-${dispatch.id}`}</div>
@@ -298,7 +277,6 @@ export function DispatchPage() {
     {
       key: 'assignedStaff',
       header: 'Assigned staff',
-      sortable: true,
       render: (dispatch) => dispatch.assignedStaff,
     },
     {
@@ -379,9 +357,7 @@ export function DispatchPage() {
   ).length;
   const incidentCount = allDispatches.filter((item) => item.status.toUpperCase() === 'INCIDENT').length;
   const deliveredCount = allDispatches.filter((item) => item.status.toUpperCase() === 'DELIVERED').length;
-  const confirmedReservations = (reservationsQuery.data ?? []).filter(
-    (reservation) => reservation.status.toUpperCase() === 'CONFIRMED',
-  );
+  const confirmedReservations = reservationsQuery.data?.content ?? [];
 
   const lifecycle: Array<{ key: string; title: string; at?: string; note?: string }> = [];
   if (detail) {
@@ -437,9 +413,9 @@ export function DispatchPage() {
       />
 
       <Grid columns="stats">
-        <StatCard label="In progress" value={inProgressCount} hint="Preparing and in transit" />
-        <StatCard label="Incidents" value={incidentCount} hint="Awaiting follow-up" />
-        <StatCard label="Delivered" value={deliveredCount} hint="Completed handovers" />
+        <StatCard label="In progress on page" value={inProgressCount} hint="Preparing and in transit" />
+        <StatCard label="Incidents on page" value={incidentCount} hint="Awaiting follow-up" />
+        <StatCard label="Delivered on page" value={deliveredCount} hint="Completed handovers" />
       </Grid>
 
       <div style={{ marginTop: 18 }}>
@@ -449,6 +425,10 @@ export function DispatchPage() {
           columns={columns}
           rows={dispatches}
           loading={dispatchQuery.isPending}
+          page={page}
+          size={pageSize}
+          totalElements={dispatchPage?.totalElements ?? 0}
+          onPageChange={setPage}
           sort={sort}
           onSort={handleSort}
           onRowClick={(dispatch) => setSelectedId(dispatch.id)}
@@ -481,13 +461,13 @@ export function DispatchPage() {
                   </Select>
                 </div>
                 <div className="filter-field">
-                  <label className="sr-only" htmlFor="dispatch-organization">Organization</label>
+                    <label className="sr-only" htmlFor="dispatch-organization">Supplier organization</label>
                   <Select
                     id="dispatch-organization"
                     value={organizationFilter}
                     onChange={(event) => setOrganizationFilter(event.target.value)}
                   >
-                    <option value="">All organizations</option>
+                    <option value="">All supplier organizations</option>
                     {organizationOptions.map((item) => (
                       <option key={item.id} value={item.id}>{item.label}</option>
                     ))}
@@ -524,7 +504,7 @@ export function DispatchPage() {
         >
           <span className="task-icon"><Ambulance size={18} aria-hidden="true" /></span>
           <span className="task-title">In transit</span>
-          <span className="task-meta">{allDispatches.filter((item) => item.status.toUpperCase() === 'IN_TRANSIT').length} dispatches</span>
+          <span className="task-meta">{allDispatches.filter((item) => item.status.toUpperCase() === 'IN_TRANSIT').length} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
         <button
@@ -534,7 +514,7 @@ export function DispatchPage() {
         >
           <span className="task-icon"><TriangleAlert size={18} aria-hidden="true" /></span>
           <span className="task-title">Incidents to review</span>
-          <span className="task-meta">{incidentCount} reported</span>
+          <span className="task-meta">{incidentCount} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
         <button
@@ -544,7 +524,7 @@ export function DispatchPage() {
         >
           <span className="task-icon"><CheckCircle2 size={18} aria-hidden="true" /></span>
           <span className="task-title">Delivered</span>
-          <span className="task-meta">{deliveredCount} completed</span>
+          <span className="task-meta">{deliveredCount} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
       </div>

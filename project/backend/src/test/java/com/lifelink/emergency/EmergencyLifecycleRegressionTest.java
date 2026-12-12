@@ -30,6 +30,9 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -157,6 +160,39 @@ class EmergencyLifecycleRegressionTest {
         assertTrue(events.findByRequestIdOrderByOccurredAtDesc(due.getId()).stream()
                 .anyMatch(event -> event.getAction().equals("EXPIRED")));
         assertThrows(BusinessRuleViolationException.class, () -> due.expire(Instant.now().minus(1, ChronoUnit.DAYS)));
+    }
+
+    @Test
+    void jpaRequestListFiltersTenantStatusAndSearchBeforePaging() {
+        Organization otherOrganization = saveOrganization(UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        Instant earlier = Instant.now().plus(2, ChronoUnit.HOURS);
+        Instant later = Instant.now().plus(3, ChronoUnit.HOURS);
+        EmergencyRequest firstMatch = approvedRequest("MATCH-FIRST-" + UUID.randomUUID().toString().substring(0, 8), organization,
+                "PAT-MATCH", earlier, Priority.CRITICAL);
+        EmergencyRequest secondMatch = approvedRequest("MATCH-SECOND-" + UUID.randomUUID().toString().substring(0, 8), organization,
+                "PAT-MATCH", later, Priority.CRITICAL);
+        EmergencyRequest otherTenant = approvedRequest("MATCH-OTHER-" + UUID.randomUUID().toString().substring(0, 8), otherOrganization,
+                "PAT-MATCH", earlier, Priority.CRITICAL);
+        EmergencyRequest otherStatus = saveRequest(Status.VERIFIED, earlier);
+
+        Page<EmergencyRequest> page = requests.findPageByOrganizations(List.of(organization.getId()),
+                Status.APPROVED, Priority.CRITICAL, "pat-match",
+                PageRequest.of(0, 1, Sort.by(Sort.Order.asc("requiredBy"), Sort.Order.asc("id"))));
+
+        assertEquals(2, page.getTotalElements());
+        assertEquals(1, page.getContent().size());
+        assertEquals(firstMatch.getId(), page.getContent().getFirst().getId());
+        assertTrue(page.getContent().stream().noneMatch(request -> request.getId().equals(otherTenant.getId())));
+        assertTrue(page.getContent().stream().noneMatch(request -> request.getId().equals(otherStatus.getId())));
+    }
+
+    private EmergencyRequest approvedRequest(String number, Organization owner, String patientRef,
+                                              Instant requiredBy, Priority priority) {
+        EmergencyRequest request = new EmergencyRequest(number, owner, patientRef, BloodGroup.O_POSITIVE,
+                ComponentType.WHOLE_BLOOD, 1, priority, requiredBy, "List search fixture", actor.getId());
+        request.verify(actor.getId());
+        request.approve(actor.getId());
+        return requests.save(request);
     }
 
     private Organization saveOrganization(String suffix) {

@@ -1,6 +1,7 @@
 package com.lifelink.identity;
 
 import java.util.Optional;
+import java.util.Collection;
 import org.springframework.context.annotation.Profile;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -45,5 +46,12 @@ public class JpaUserRepositoryAdapter implements UserRepository {
             String email, String fullName, Pageable pageable) {
         return repository.findByEmailContainingIgnoreCaseOrFullNameContainingIgnoreCase(
                 email, fullName, pageable);
+    }
+
+    @Override
+    public Page<User> findByMembershipOrganizations(Collection<Long> organizationIds, String search,
+                                                     Pageable pageable) {
+        if (organizationIds == null || organizationIds.isEmpty()) return Page.empty(pageable);
+        return repository.findByMembershipOrganizations(organizationIds, search, pageable);
     }
 }

@@ -1,8 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const EVIDENCE_DIR = resolve(process.cwd(), '../docs/evidence/screenshots');
 
 async function expectNoPageOverflow(page: import('@playwright/test').Page, label: string) {
   const widths = await page.evaluate(() => ({
@@ -15,11 +12,8 @@ async function expectNoPageOverflow(page: import('@playwright/test').Page, label
   expect(widths.bodyWidth, `${label}: body overflow`).toBeLessThanOrEqual(widths.viewportWidth);
 }
 
-test.beforeAll(() => {
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-});
 
-test('landing page tells the donor-to-delivery story on desktop', async ({ page }) => {
+test('landing page tells the donor-to-delivery story on desktop', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
@@ -29,7 +23,15 @@ test('landing page tells the donor-to-delivery story on desktop', async ({ page 
   for (const stage of ['Donate', 'Screen', 'Store', 'Request', 'Reserve', 'Deliver']) {
     await expect(page.getByRole('heading', { name: stage, exact: true })).toBeVisible();
   }
-  await expect(page.getByRole('img', { name: /Illustrative animated blood vessel/i })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Illustrative blood vessel/i })).toBeVisible();
+  expect(await page.locator('animateMotion').count()).toBe(0);
+  const pageEntranceAnimations = await page.locator('.page-enter, .ll-enter').evaluateAll((nodes) =>
+    nodes.map((node) => getComputedStyle(node).animationName),
+  );
+  expect(pageEntranceAnimations.every((animation) => animation === 'none')).toBe(true);
+  const ambientAnimations = await page.locator('.cell-field__cell, .landing-ambient__wash, .landing-ambient__thread')
+    .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).animationName));
+  expect(ambientAnimations.every((animation) => animation === 'none')).toBe(true);
   await expect(page.getByText(/Visual story only · not live supply data/i)).toBeVisible();
 
   const primary = page.getByRole('link', { name: /Become a donor/i }).first();
@@ -38,10 +40,10 @@ test('landing page tells the donor-to-delivery story on desktop', async ({ page 
   await expect(signIn).toHaveAttribute('href', '/login');
 
   await expectNoPageOverflow(page, 'landing desktop');
-  await page.screenshot({ path: resolve(EVIDENCE_DIR, 'landing-after-desktop.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('landing-after-desktop.png'), fullPage: true });
 });
 
-test('landing page remains readable and contained on mobile', async ({ page }) => {
+test('landing page remains readable and contained on mobile', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
 
@@ -53,18 +55,27 @@ test('landing page remains readable and contained on mobile', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible();
 
   await expectNoPageOverflow(page, 'landing mobile');
-  await page.screenshot({ path: resolve(EVIDENCE_DIR, 'landing-after-mobile.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('landing-after-mobile.png'), fullPage: true });
 });
 
-test('reduced motion removes SMIL cell animation and CSS flow animation', async ({ page }) => {
+test('reduced motion removes cell motion and the red flow effect stays absent', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 
-  await expect(page.getByRole('img', { name: /Illustrative animated blood vessel/i })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Illustrative blood vessel/i })).toBeVisible();
   expect(await page.locator('animateMotion').count()).toBe(0);
-  await expect(page.locator('.bloodstream-visual__flow').first())
-    .toHaveCSS('animation-name', 'none');
-  await page.screenshot({ path: resolve(EVIDENCE_DIR, 'landing-after-reduced-motion.png'), fullPage: true });
+  expect(await page.locator('.bloodstream-visual__flow').count()).toBe(0);
+  await expect(page.locator('.lifeline-path__trace').first()).toHaveCSS('animation-name', 'none');
+  await page.screenshot({ path: testInfo.outputPath('landing-after-reduced-motion.png'), fullPage: true });
+});
+
+test('route changes have no loading overlays or transition animations', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.top-progress, .blood-wipe, .scroll-progress')).toHaveCount(0);
+  await expect(page.locator('.route-transition')).toHaveCount(0);
+  await page.getByRole('link', { name: /Find Blood/i }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('.top-progress, .blood-wipe, .scroll-progress, .route-transition')).toHaveCount(0);
 });
 
 test('keyboard users can skip the landing navigation', async ({ page }) => {

@@ -1,7 +1,7 @@
 # LifeLink — final design, motion, loading and quality report
 
 Date: 2026-11-27  
-Status: complete for the owner-rejected first-pass rebuild, including final verification.  
+Status: Historical verification snapshot as of 2026-11-27; route and landing motion behavior was superseded on 2026-12-12 when page transitions, animated cell artwork, and the red flow trace were removed.
 Live frontend: <http://127.0.0.1:5173/>  
 Login: <http://127.0.0.1:5173/login>  
 Production preview: <http://127.0.0.1:4173/>  
@@ -9,6 +9,36 @@ Backend health: <http://127.0.0.1:18080/actuator/health> → `200 UP`
 Admin account used for verification: `admin@lifelink.local` / `Admin@123!`
 
 No commit, push, force-push, merge, reset, clean, or history rewrite was performed. The working tree remains dirty and all pre-existing uncommitted work was preserved.
+
+## Current verification addendum — 12 December 2026
+
+This report's detailed visual findings and local credentials remain a historical
+27 November snapshot. Current source is on `release/lifelink-readiness-2026-12`,
+based at HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14` with uncommitted changes;
+the backend is Java 21 / Spring Boot 4.2.0 and the active local Compose database
+is MongoDB.
+
+- The red page transition, top progress strip, and scroll-progress effect remain
+  absent from current source and from the rebuilt frontend release image. The
+  Chrome route checks found no matching transition/progress elements. The static
+  crimson LifeLink brand curve remains. The running Compose UI is at
+  `http://127.0.0.1:15173/` and uses the source-built image.
+- The full local Playwright suite passed 50/50 across Chrome and Edge against a
+  disposable MongoDB-backed API. The latest Java 21 Maven `verify` run passed 177 tests;
+  frontend unit tests passed 59/59, with typecheck and production build passing.
+- Source-built Docker images passed Trivy critical/high vulnerability scans
+  with zero findings. The repository filesystem scan reported zero
+  vulnerabilities, misconfigurations, and secrets; the image scan did not
+  report separate secret/misconfiguration results. Authenticated axe scans covered 46 role/route combinations
+  in each browser, with zero automated violations. These scans are not a formal
+  WCAG conformance assessment.
+- Three mobile Lighthouse runs scored 71, 68, and 70 (median 70); the 90 target
+  remains unmet. Current uncommitted changes have no hosted GitHub Actions run.
+
+See [`TEST_RESULTS.md`](../../docs/quality/TEST_RESULTS.md) for
+exact commands, image identifiers, detailed measurements, and remaining
+release limitations. This addendum does not claim staging or production
+readiness.
 
 ---
 
@@ -77,7 +107,7 @@ Supporting files include:
 
 ---
 
-## 5. Motion and loading
+## 5. Motion and loading (historical snapshot; current routing is static)
 
 - Page-load intro, `RouteTransition`, View Transition class fallback, blood wipe curtain, `TopProgress`, branded `RouteFallback`, skeletons, `LoadingButton`, scroll restoration and idle route prefetching are wired in `App.tsx` / `AppShell.tsx`.
 - Animated properties are limited to `transform`, `opacity` and sparing `filter`. No `width`, `height`, `top`, `left` or grid-template transitions remain.

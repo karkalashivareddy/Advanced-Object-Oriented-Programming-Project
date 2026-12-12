@@ -1,13 +1,7 @@
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const EVIDENCE_DIR = resolve(process.cwd(), '../docs/evidence/screenshots');
 const WIDTHS = [360, 390, 768, 1024, 1280, 1536];
 
-test.beforeAll(() => {
-  mkdirSync(EVIDENCE_DIR, { recursive: true });
-});
 
 test('lifeline landing stays contained at every target breakpoint', async ({ page }, testInfo) => {
   const consoleIssues: string[] = [];
@@ -32,7 +26,7 @@ test('lifeline landing stays contained at every target breakpoint', async ({ pag
     expect(layout.bodyWidth, `${width}px body overflow`).toBeLessThanOrEqual(layout.viewportWidth);
 
     await page.screenshot({
-      path: resolve(EVIDENCE_DIR, `lifeline-landing-${width}.png`),
+      path: testInfo.outputPath(`lifeline-landing-${width}.png`),
       fullPage: true,
     });
   }
@@ -104,6 +98,12 @@ test('reduced motion removes decorative animation without hiding content', async
       { exact: true },
     ),
   ).toBeVisible();
+});
+
+test('brand lifeline is static during normal navigation', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.lifeline-path__trace').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.lifeline-path__node').first()).toHaveCSS('opacity', '1');
 });
 
 test('developer-only design kit renders in the dev server', async ({ page }) => {

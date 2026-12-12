@@ -1,13 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/lib/auth';
 import { ToastProvider } from '@/components/ui';
 import {
-  BloodWipe,
   RouteFallback,
-  RouteTransition,
-  TopProgress,
   useMotionVisibility,
   useScrollRestoration,
 } from '@/components/motion';
@@ -46,8 +43,6 @@ const queryClient = new QueryClient({
 });
 
 function AppRoutes() {
-  const location = useLocation();
-  const publicTransition = !location.pathname.startsWith('/app');
   useScrollRestoration();
   useMotionVisibility();
 
@@ -83,13 +78,9 @@ function AppRoutes() {
   );
 
   return (
-    <>
-      <TopProgress />
-      <BloodWipe />
-      <Suspense fallback={<RouteFallback />}>
-        {publicTransition ? <RouteTransition>{routes}</RouteTransition> : routes}
-      </Suspense>
-    </>
+    <Suspense fallback={<RouteFallback />}>
+      {routes}
+    </Suspense>
   );
 }
 

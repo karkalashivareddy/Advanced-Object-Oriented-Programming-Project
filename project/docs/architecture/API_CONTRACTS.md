@@ -1,5 +1,7 @@
 # LifeLink API Contracts (v1)
 
+> **Current-status note — 12 December 2026:** The implementation now runs Java 21 / Spring Boot 4.2.0 on branch `release/lifelink-readiness-2026-12`, based at HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14`; the working-tree changes remain uncommitted. MongoDB is the active Compose runtime. Most endpoint entries below were captured on 24 November 2026 against an earlier revision. This update reconciles the emergency-request, reservation, and dispatch list endpoints to the current controllers and DTOs; verify other contract details against the current controller and DTO before relying on them.
+
 **Implementation status (24 November 2026):** this contract describes the running
 Spring Boot 3.5.16 backend on `feature/lifelink-bloodstream-experience`, based on HEAD
 `59401d45e511183ede59e7d55073f07e2cf5eacd`. Current changes are uncommitted; nothing was
@@ -49,8 +51,16 @@ type ApiErrorBody = {
 Most list endpoints return `PageResponse<T>`. The following return plain arrays
 inside `ApiResponse`: `GET /donors`, `/donors/{id}/consents`,
 `/donors/{id}/appointments`, `/donations`, `/donations/{id}/units`,
-`/emergency-requests`, `/organizations/{id}/members`, `/inventory/{id}/movements`,
-`/reservations`, and `/dispatches`.
+`/organizations/{id}/members`, and `/inventory/{id}/movements`.
+
+**Pre-release contract update (12 December 2026):** `GET /emergency-requests`,
+`GET /reservations`, and `GET /dispatches` now return `PageResponse<T>` inside
+`ApiResponse`, rather than unbounded arrays. This is an intentional response
+shape change made before a production release; the repository's React client
+has been updated to consume the paginated responses. Any external client built
+against the earlier array form must migrate before using this release candidate.
+Each endpoint defaults to 20 rows, caps page size at 100, and rejects offsets
+over 100,000. Supported filters and sorts are described in the endpoint table.
 
 ## Cross-cutting rules
 
@@ -288,7 +298,7 @@ type BloodUnitView = {
 
 | Method | Path | Auth | Request / purpose |
 | :--- | :--- | :--- | :--- |
-| GET | `/emergency-requests` | `REQUEST_READ` | `?status=` → `RequestView[]` |
+| GET | `/emergency-requests` | `REQUEST_READ` | `status,priority,search,page,size,sort` → `PageResponse<RequestView>` |
 | POST | `/emergency-requests` | `REQUEST_CREATE` | `{organizationId,patientRef?,bloodGroup,componentType,quantity,priority?,requiredBy,reason?}` |
 | GET | `/emergency-requests/{id}` | `REQUEST_READ` | `{request,events[]}` |
 | POST | `/emergency-requests/{id}/verify` | `REQUEST_APPROVE` | no body |
@@ -298,12 +308,12 @@ type BloodUnitView = {
 | PATCH | `/emergency-requests/{id}/priority` | `REQUEST_APPROVE` | `{priority}` |
 | POST | `/allocations/suggestions` | `ALLOCATION_REVIEW` | `{requestId}` → advisory candidates |
 | POST | `/allocations/confirm` | `ALLOCATION_CONFIRM` | `Idempotency-Key` header or body key + `{requestId,unitIds[],idempotencyKey}` → reservations |
-| GET | `/reservations` | scoped `RESERVATION_READ` | `ReservationView[]` |
+| GET | `/reservations` | scoped `RESERVATION_READ` | `status,organizationId,unitId,requestId,search,page,size,sort` → `PageResponse<ReservationView>` |
 | GET | `/reservations/{id}` | scoped `RESERVATION_READ` | `ReservationView` |
 | POST | `/reservations` | scoped `RESERVATION_CREATE` | `{unitId,requestId,idempotencyKey}` |
 | POST | `/reservations/{id}/confirm` | scoped `RESERVATION_CONFIRM` | no body |
 | POST | `/reservations/{id}/cancel` | scoped `RESERVATION_CREATE` | release unit |
-| GET | `/dispatches` | scoped `DISPATCH_READ` | `DispatchView[]` |
+| GET | `/dispatches` | scoped `DISPATCH_READ` | `status,organizationId,reservationId,requestId,search,page,size,sort` → `PageResponse<DispatchView>` |
 | GET | `/dispatches/{id}` | scoped `DISPATCH_READ` | `DispatchView` |
 | POST | `/dispatches` | blood-bank `DISPATCH_CREATE` in the **supplying** organization | `Idempotency-Key` header + `{reservationId,assignedStaff}` |
 | POST | `/dispatches/{id}/depart` | scoped `DISPATCH_MANAGE` | no body |

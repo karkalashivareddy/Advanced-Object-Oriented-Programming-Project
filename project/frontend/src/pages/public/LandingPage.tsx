@@ -37,7 +37,6 @@ import {
   Magnetic,
   OffscreenMotionPause,
   Reveal,
-  ScrollProgress,
   SplitText,
   Stagger,
 } from '@/components/motion';
@@ -232,7 +231,6 @@ export function LandingPage() {
 
   return (
     <div className="marketing bloodstream-page">
-      <ScrollProgress />
       <CursorHalo />
       <div className="landing-ambient" aria-hidden="true">
         <span className="landing-ambient__wash" />
@@ -287,7 +285,7 @@ export function LandingPage() {
       <main id="main-content">
         <section className="marketing-hero bloodstream-hero" aria-labelledby="hero-title">
           <div className="marketing-container hero-grid">
-            <div className="hero-copy ll-enter">
+            <div className="hero-copy">
               <span className="hero-kicker">
                 <span className="hero-kicker__dot" aria-hidden="true" />
                 The living blood network
@@ -318,10 +316,10 @@ export function LandingPage() {
               </Stagger>
             </div>
 
-            <div className="hero-visual ll-enter" style={{ animationDelay: '90ms' }}>
+            <div className="hero-visual">
               <OffscreenMotionPause className="hero-motion-boundary">
                 <div className="hero-vessel-card" id="product">
-                <BloodstreamVisual label="Illustrative animated blood vessel with red blood cells moving from donor to delivery" />
+                <BloodstreamVisual label="Illustrative blood vessel with red blood cells moving from donor to delivery" />
                 <CellField dense />
                 <LifelinePath variant="hero" />
                 <span className="hero-visual-index" aria-hidden="true">LL / 001 — donor to delivery</span>

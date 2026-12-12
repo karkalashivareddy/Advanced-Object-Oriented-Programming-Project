@@ -1,13 +1,17 @@
 package com.lifelink.dispatch;
 
 import com.lifelink.common.ApiResponse;
+import com.lifelink.common.PageResponse;
 import com.lifelink.common.IdempotencyKeys;
 import com.lifelink.dispatch.dto.DispatchDtos.CreateRequest;
 import com.lifelink.dispatch.dto.DispatchDtos.DeliveryRequest;
 import com.lifelink.dispatch.dto.DispatchDtos.IncidentRequest;
 import com.lifelink.dispatch.dto.DispatchDtos.View;
 import jakarta.validation.Valid;
-import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,8 +30,14 @@ public class DispatchController {
     }
 
     @GetMapping
-    public ApiResponse<List<View>> list() {
-        return ApiResponse.ok(service.list());
+    public ApiResponse<PageResponse<View>> list(
+            @RequestParam(required = false) Dispatch.Status status,
+            @RequestParam(required = false) Long organizationId,
+            @RequestParam(required = false) Long reservationId,
+            @RequestParam(required = false) Long requestId,
+            @RequestParam(required = false) String search,
+            @PageableDefault(size = 20, sort = "dispatchedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.ok(service.list(status, organizationId, reservationId, requestId, search, pageable));
     }
 
     @GetMapping("/{id}")

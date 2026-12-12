@@ -15,7 +15,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : 2,
   reporter: [
     ['list'],
-    ['json', { outputFile: '../docs/evidence/PLAYWRIGHT_RESULTS.json' }],
+    ['json', { outputFile: 'test-results/PLAYWRIGHT_RESULTS.json' }],
   ],
   timeout: 30_000,
   expect: { timeout: 5_000 },

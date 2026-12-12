@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -50,6 +50,7 @@ import type {
   EmergencyRequestPriority,
   EmergencyRequestView,
 } from '@/types/domain';
+import type { PageResponse } from '@/types/api';
 
 interface RequestForm {
   organizationId: string;
@@ -64,13 +65,8 @@ interface RequestForm {
 
 type RequestAction = 'verify' | 'approve' | 'reject' | 'cancel';
 type ReasonKind = 'reject' | 'cancel';
-type RequestSortKey = 'requestNumber' | 'priority' | 'status' | 'requiredBy';
 
-const PRIORITY_WEIGHT: Record<EmergencyRequestPriority, number> = {
-  ROUTINE: 0,
-  URGENT: 1,
-  CRITICAL: 2,
-};
+const PAGE_SIZE = 10;
 
 const ACTIONABLE_STATUSES = ['PENDING_VERIFICATION', 'VERIFIED'];
 const REJECT_STATUSES = ['PENDING_VERIFICATION', 'VERIFIED', 'APPROVED'];
@@ -125,6 +121,7 @@ export function RequestsPage() {
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'requiredBy', direction: 'asc' });
+  const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<RequestForm>(() => emptyRequest(defaultOrganizationId(auth)));
@@ -144,13 +141,28 @@ export function RequestsPage() {
     if (deepLinkedId && /^\d+$/.test(deepLinkedId)) setSelectedId(Number(deepLinkedId));
   }, [deepLinkedId]);
 
-  // The status filter is part of the key: changing it must refetch from the server.
+  // Filtering, sorting, and pagination stay server-side so this screen never
+  // downloads the complete emergency-request collection.
   const requestsQuery = useQuery({
-    queryKey: ['requests', 'list', status],
-    queryFn: () => api.get<EmergencyRequestView[]>('/emergency-requests', {
-      query: { status: status || undefined },
+    queryKey: ['requests', 'list', status, debouncedSearch, priority, sort.key, sort.direction, page, PAGE_SIZE],
+    queryFn: () => api.get<PageResponse<EmergencyRequestView>>('/emergency-requests', {
+      query: {
+        page,
+        size: PAGE_SIZE,
+        status: status || undefined,
+        search: debouncedSearch.trim() || undefined,
+        priority: priority || undefined,
+        sort: `${sort.key},${sort.direction}`,
+      },
     }),
   });
+
+  useEffect(() => {
+    if (!requestsQuery.data) return;
+    const totalPages = requestsQuery.data.totalPages;
+    if (totalPages === 0 && page !== 0) setPage(0);
+    else if (totalPages > 0 && page >= totalPages) setPage(totalPages - 1);
+  }, [page, requestsQuery.data?.totalPages]);
 
   const detailQuery = useQuery({
     queryKey: ['requests', 'detail', selectedId],
@@ -251,43 +263,17 @@ export function RequestsPage() {
     (ownsRequest(request) &&
       auth.hasAnyPermission([PERMISSIONS.REQUEST_CREATE, PERMISSIONS.REQUEST_APPROVE]));
 
-  const allRequests = requestsQuery.data ?? [];
-  const term = debouncedSearch.trim().toLowerCase();
-  const requests = useMemo(() => {
-    const filtered = allRequests.filter((request) => {
-      const matchesTerm =
-        !term ||
-        `${request.requestNumber} ${request.publicId ?? ''} ${request.patientRef ?? ''} ${request.reason ?? ''} ${request.organizationName ?? ''}`
-          .toLowerCase()
-          .includes(term);
-      return matchesTerm && (!priority || request.priority === priority);
-    });
-    return [...filtered].sort((a, b) => {
-      let result = 0;
-      switch (sort.key as RequestSortKey) {
-        case 'priority':
-          result = PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority];
-          break;
-        case 'requiredBy':
-          result = new Date(a.requiredBy).getTime() - new Date(b.requiredBy).getTime();
-          break;
-        case 'status':
-          result = a.status.localeCompare(b.status);
-          break;
-        default:
-          result = a.requestNumber.localeCompare(b.requestNumber);
-      }
-      return sort.direction === 'asc' ? result : -result;
-    });
-  }, [allRequests, priority, sort, term]);
+  const requestsPage = requestsQuery.data;
+  const requests = requestsPage?.content ?? [];
+  const totalRequests = requestsPage?.totalElements ?? 0;
 
   const detail = detailQuery.data?.request;
   const events = detailQuery.data?.events ?? [];
-  const actionableCount = allRequests.filter((request) => ACTIONABLE_STATUSES.includes(request.status)).length;
-  const urgentCount = allRequests.filter(
+  const actionableCount = requests.filter((request) => ACTIONABLE_STATUSES.includes(request.status)).length;
+  const urgentCount = requests.filter(
     (request) => request.priority === 'URGENT' || request.priority === 'CRITICAL',
   ).length;
-  const fulfilledCount = allRequests.filter((request) => request.status === 'FULFILLED').length;
+  const fulfilledCount = requests.filter((request) => request.status === 'FULFILLED').length;
 
   const columns: DataTableColumn<EmergencyRequestView>[] = [
     {
@@ -385,6 +371,7 @@ export function RequestsPage() {
         ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
         : { key, direction: 'asc' },
     );
+    setPage(0);
   };
 
   return (
@@ -403,41 +390,41 @@ export function RequestsPage() {
       />
 
       <Grid columns="stats">
-        <StatCard label="Requests in view" value={allRequests.length} hint={`${requests.length} after filters`} />
-        <StatCard label="Awaiting staff action" value={actionableCount} hint="Verification and approval" />
-        <StatCard label="Urgent or critical" value={urgentCount} hint="Time-sensitive requests" />
-        <StatCard label="Fulfilled" value={fulfilledCount} hint="Completed through dispatch" />
+        <StatCard label="Matching requests" value={totalRequests} hint={`${requests.length} on this page`} />
+        <StatCard label="Awaiting staff action (page)" value={actionableCount} hint="Verification and approval" />
+        <StatCard label="Urgent or critical (page)" value={urgentCount} hint="Time-sensitive requests" />
+        <StatCard label="Fulfilled (page)" value={fulfilledCount} hint="Completed through dispatch" />
       </Grid>
 
       <div className="task-grid" style={{ marginTop: 18 }}>
         <button
           type="button"
           className="task-card surface-interactive"
-          onClick={() => setStatus('PENDING_VERIFICATION')}
+          onClick={() => { setStatus('PENDING_VERIFICATION'); setPage(0); }}
         >
           <span className="task-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
           <span className="task-title">Pending verification</span>
-          <span className="task-meta">{allRequests.filter((item) => item.status === 'PENDING_VERIFICATION').length} requests</span>
+          <span className="task-meta">{requests.filter((item) => item.status === 'PENDING_VERIFICATION').length} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
         <button
           type="button"
           className="task-card surface-interactive"
-          onClick={() => setStatus('APPROVED')}
+          onClick={() => { setStatus('APPROVED'); setPage(0); }}
         >
           <span className="task-icon"><ClipboardList size={18} aria-hidden="true" /></span>
           <span className="task-title">Approved for allocation</span>
-          <span className="task-meta">{allRequests.filter((item) => item.status === 'APPROVED').length} requests</span>
+          <span className="task-meta">{requests.filter((item) => item.status === 'APPROVED').length} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
         <button
           type="button"
           className="task-card surface-interactive"
-          onClick={() => setPriority('CRITICAL')}
+          onClick={() => { setPriority('CRITICAL'); setPage(0); }}
         >
           <span className="task-icon"><Siren size={18} aria-hidden="true" /></span>
           <span className="task-title">Critical priority</span>
-          <span className="task-meta">{allRequests.filter((item) => item.priority === 'CRITICAL').length} requests</span>
+          <span className="task-meta">{requests.filter((item) => item.priority === 'CRITICAL').length} on this page</span>
           <span className="task-cta">Filter list →</span>
         </button>
       </div>
@@ -451,6 +438,10 @@ export function RequestsPage() {
           loading={requestsQuery.isPending}
           sort={sort}
           onSort={handleSort}
+          page={page}
+          size={PAGE_SIZE}
+          totalElements={totalRequests}
+          onPageChange={setPage}
           onRowClick={(request) => setSelectedId(request.id)}
           emptyTitle="No emergency requests"
           emptyDescription="Requests raised by your organization will appear here."
@@ -464,7 +455,10 @@ export function RequestsPage() {
                     aria-label="Search requests"
                     placeholder="Search requests…"
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setPage(0);
+                    }}
                   />
                 </div>
                 <div className="filter-grid">
@@ -473,7 +467,10 @@ export function RequestsPage() {
                     <Select
                       id="request-status"
                       value={status}
-                      onChange={(event) => setStatus(event.target.value)}
+                      onChange={(event) => {
+                        setStatus(event.target.value);
+                        setPage(0);
+                      }}
                     >
                       <option value="">All statuses</option>
                       {REQUEST_STATUSES.map((item) => (
@@ -486,7 +483,10 @@ export function RequestsPage() {
                     <Select
                       id="request-priority"
                       value={priority}
-                      onChange={(event) => setPriority(event.target.value)}
+                      onChange={(event) => {
+                        setPriority(event.target.value);
+                        setPage(0);
+                      }}
                     >
                       <option value="">All priorities</option>
                       {PRIORITIES.map((item) => (

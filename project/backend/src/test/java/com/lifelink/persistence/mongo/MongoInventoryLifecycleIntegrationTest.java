@@ -16,6 +16,13 @@ import com.lifelink.inventory.MongoBloodUnitRepositoryAdapter;
 import com.lifelink.organization.MongoOrganizationRepositoryAdapter;
 import com.lifelink.organization.Organization;
 import com.lifelink.organization.OrganizationRepository;
+import com.lifelink.identity.MongoOrganizationMembershipRepositoryAdapter;
+import com.lifelink.identity.MongoUserRepositoryAdapter;
+import com.lifelink.identity.OrganizationMembership;
+import com.lifelink.identity.OrganizationMembershipRepository;
+import com.lifelink.identity.Role;
+import com.lifelink.identity.User;
+import com.lifelink.identity.UserRepository;
 import com.lifelink.reservation.MongoReservationRepositoryAdapter;
 import com.lifelink.reservation.Reservation;
 import com.lifelink.reservation.ReservationRepository;
@@ -23,6 +30,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,7 +54,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Import({MongoSequenceGenerator.class,
         MongoOrganizationRepositoryAdapter.class, MongoBloodUnitRepositoryAdapter.class,
         MongoEmergencyRequestRepositoryAdapter.class, MongoReservationRepositoryAdapter.class,
-        MongoDispatchRepositoryAdapter.class})
+        MongoDispatchRepositoryAdapter.class, MongoUserRepositoryAdapter.class,
+        MongoOrganizationMembershipRepositoryAdapter.class})
 @ActiveProfiles("mongodb")
 @TestPropertySource(properties = "spring.data.mongodb.auto-index-creation=true")
 @Testcontainers(disabledWithoutDocker = true)
@@ -61,6 +73,8 @@ class MongoInventoryLifecycleIntegrationTest {
     @Autowired private EmergencyRequestRepository requests;
     @Autowired private ReservationRepository reservations;
     @Autowired private DispatchRepository dispatches;
+    @Autowired private UserRepository users;
+    @Autowired private OrganizationMembershipRepository memberships;
 
     @Test
     void onlyOneConcurrentWriterCanClaimAnAvailableUnit() throws Exception {
@@ -92,6 +106,86 @@ class MongoInventoryLifecycleIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void emergencyRequestPageAppliesTenantStatusPrioritySearchAndStableSortInMongo() {
+        Organization hospital = saveOrganization();
+        Organization otherHospital = saveOrganization();
+        Instant earlier = Instant.now().plusSeconds(3600);
+        Instant later = Instant.now().plusSeconds(7200);
+        EmergencyRequest first = approvedRequest(hospital, earlier, "PAT-MONGO-MATCH");
+        EmergencyRequest second = approvedRequest(hospital, later, "PAT-MONGO-MATCH");
+        EmergencyRequest otherTenant = approvedRequest(otherHospital, earlier, "PAT-MONGO-MATCH");
+
+        Page<EmergencyRequest> page = requests.findPageByOrganizations(List.of(hospital.getId()),
+                EmergencyRequest.Status.APPROVED, EmergencyRequest.Priority.CRITICAL, "pat-mongo-match",
+                PageRequest.of(0, 1, Sort.by(Sort.Order.asc("requiredBy"), Sort.Order.asc("id"))));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getContent().getFirst().getId()).isEqualTo(first.getId());
+        assertThat(page.getContent()).noneMatch(request -> request.getId().equals(otherTenant.getId()));
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+    }
+
+    @Test
+    void reservationAndDispatchPagesApplyTenantFiltersAndBoundsInMongo() {
+        Organization supplier = saveOrganization();
+        Organization hospital = saveOrganization();
+        Organization otherHospital = saveOrganization();
+        Instant requiredBy = Instant.now().plusSeconds(7200);
+        EmergencyRequest request = approvedRequest(hospital, requiredBy, "PAT-RES-PAGE");
+        EmergencyRequest otherRequest = approvedRequest(otherHospital, requiredBy, "PAT-RES-OTHER");
+        BloodUnit unitOne = availableUnit(supplier, "page-one-" + UUID.randomUUID());
+        BloodUnit unitTwo = availableUnit(supplier, "page-two-" + UUID.randomUUID());
+        BloodUnit unitOther = availableUnit(supplier, "page-other-" + UUID.randomUUID());
+        units.save(unitOne);
+        units.save(unitTwo);
+        units.save(unitOther);
+        Reservation first = reservations.save(new Reservation(unitOne, request, hospital,
+                Instant.now().plusSeconds(1800), "page-res-" + UUID.randomUUID()));
+        reservations.save(new Reservation(unitTwo, request, hospital,
+                Instant.now().plusSeconds(2400), "page-res-" + UUID.randomUUID()));
+        Reservation otherTenantReservation = reservations.save(new Reservation(unitOther, otherRequest, otherHospital,
+                Instant.now().plusSeconds(1800), "page-res-" + UUID.randomUUID()));
+
+        Page<Reservation> reservationPage = reservations.findPageByOrganizations(List.of(hospital.getId()),
+                Reservation.Status.ACTIVE, hospital.getId(), null, request.getId(), null,
+                PageRequest.of(0, 1, Sort.by(Sort.Order.asc("expiresAt"), Sort.Order.asc("id"))));
+        assertThat(reservationPage.getTotalElements()).isEqualTo(2);
+        assertThat(reservationPage.getContent()).hasSize(1).extracting(Reservation::getId).containsExactly(first.getId());
+        assertThat(reservationPage.getContent()).noneMatch(value -> value.getId().equals(otherTenantReservation.getId()));
+
+        Dispatch firstDispatch = dispatches.save(new Dispatch(first, request, supplier,
+                "Page Staff Alpha", "page-dispatch-" + UUID.randomUUID()));
+        Dispatch secondDispatch = dispatches.save(new Dispatch(otherTenantReservation, otherRequest, supplier,
+                "Other Staff", "page-dispatch-" + UUID.randomUUID()));
+        Page<Dispatch> dispatchPage = dispatches.findPageByOrganizations(List.of(supplier.getId()),
+                Dispatch.Status.PREPARING, supplier.getId(), first.getId(), request.getId(), "alpha",
+                PageRequest.of(0, 1, Sort.by(Sort.Order.desc("id"))));
+        assertThat(dispatchPage.getTotalElements()).isEqualTo(1);
+        assertThat(dispatchPage.getContent()).hasSize(1).extracting(Dispatch::getId).containsExactly(firstDispatch.getId());
+        assertThat(dispatchPage.getContent()).noneMatch(value -> value.getId().equals(secondDispatch.getId()));
+    }
+
+    @Test
+    void userPageJoinsOrganizationMembershipScopeInMongo() {
+        Organization visibleOrg = saveOrganization();
+        Organization hiddenOrg = saveOrganization();
+        User visible = users.save(new User("visible-" + UUID.randomUUID() + "@example.test", "hash",
+                "Scoped Mongo Person", null, User.Status.ACTIVE, java.util.Set.of(Role.DONOR)));
+        User hidden = users.save(new User("hidden-" + UUID.randomUUID() + "@example.test", "hash",
+                "Scoped Mongo Person", null, User.Status.ACTIVE, java.util.Set.of(Role.DONOR)));
+        memberships.save(new OrganizationMembership(visible, visibleOrg, Role.MEDICAL_STAFF));
+        memberships.save(new OrganizationMembership(hidden, hiddenOrg, Role.MEDICAL_STAFF));
+
+        Page<User> page = users.findByMembershipOrganizations(List.of(visibleOrg.getId()), "scoped mongo",
+                PageRequest.of(0, 1, Sort.by(Sort.Order.asc("id"))));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent()).extracting(User::getId).containsExactly(visible.getId());
+        assertThat(page.getContent()).noneMatch(value -> value.getId().equals(hidden.getId()));
     }
 
     @Test
@@ -151,6 +245,16 @@ class MongoInventoryLifecycleIntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         return organizations.save(new Organization("Mongo Org " + suffix, Organization.Type.HOSPITAL,
                 "REG-" + suffix, "City", "State", "mongo-" + suffix + "@example.test", "123", null));
+    }
+
+    private EmergencyRequest approvedRequest(Organization organization, Instant requiredBy, String patientRef) {
+        String requestNumber = "MONGO-LIST-" + UUID.randomUUID();
+        EmergencyRequest request = new EmergencyRequest(requestNumber, organization, patientRef,
+                BloodGroup.O_POSITIVE, ComponentType.WHOLE_BLOOD, 1, EmergencyRequest.Priority.CRITICAL,
+                requiredBy, "Mongo request list search", 1L);
+        request.verify(2L);
+        request.approve(2L);
+        return requests.save(request);
     }
 
     private BloodUnit availableUnit(Organization organization, String unitNumber) {

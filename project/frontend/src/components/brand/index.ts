@@ -7,5 +7,4 @@ export { LifelinePath } from './LifelinePath';
 export { Magnetic } from './Magnetic';
 export { PageTransition } from './PageTransition';
 export { Reveal } from './Reveal';
-export { ScrollProgress } from './ScrollProgress';
 export { Wordmark } from './Wordmark';

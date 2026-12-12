@@ -8,6 +8,8 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class MongoSequenceGenerator {
@@ -17,6 +19,13 @@ public class MongoSequenceGenerator {
         this.mongoTemplate = mongoTemplate;
     }
 
+    /**
+     * Identifier counters are deliberately allocated outside the caller's transaction.
+     * A transaction that updates a shared counter holds its write lock until commit,
+     * causing unrelated concurrent operations to abort with MongoDB WriteConflict.
+     * Gaps after a rolled-back business transaction are acceptable for surrogate IDs.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public long next(String sequenceName) {
         if (sequenceName == null || sequenceName.isBlank()) {
             throw new IllegalArgumentException("Sequence name is required");

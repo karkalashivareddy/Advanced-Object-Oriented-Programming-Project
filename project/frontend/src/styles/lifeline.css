@@ -95,9 +95,9 @@
 
 .lifeline-path__trace {
   stroke-width: 2.4;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: lifeline-draw var(--motion-slow) var(--ease-enter) forwards;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  animation: none;
 }
 
 .lifeline-path--status .lifeline-path__bed,
@@ -111,20 +111,7 @@
   fill: var(--lifeline);
   stroke: #fff;
   stroke-width: 1.5;
-  opacity: 0;
-  animation: lifeline-node var(--motion-fast) var(--ease-out) calc(var(--motion-slow) * 0.62) forwards;
-}
-
-.lifeline-path__node--late {
-  animation-delay: calc(var(--motion-slow) * 0.86);
-}
-
-@keyframes lifeline-draw {
-  to { stroke-dashoffset: 0; }
-}
-
-@keyframes lifeline-node {
-  to { opacity: 1; }
+  opacity: 1;
 }
 
 .cell-field {
@@ -146,16 +133,10 @@
   box-shadow: 0 0 18px rgb(240 68 82 / 24%);
   opacity: 0.62;
   transform: translate3d(0, 0, 0) rotate(-12deg);
-  animation: cell-drift var(--cell-duration) var(--ease-flow) var(--cell-delay) infinite alternate;
 }
 
 .cell-field--dense .cell-field__cell {
   opacity: 0.82;
-}
-
-@keyframes cell-drift {
-  from { transform: translate3d(-7px, 4px, 0) rotate(-12deg); }
-  to { transform: translate3d(9px, -10px, 0) rotate(16deg); }
 }
 
 .reveal {
@@ -179,33 +160,6 @@
   display: inline-flex;
   transform: translate3d(var(--magnetic-x), var(--magnetic-y), 0);
   transition: transform var(--motion-fast) var(--ease-out);
-}
-
-.page-transition {
-  animation: page-enter var(--motion-base) var(--ease-enter) both;
-}
-
-@keyframes page-enter {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to { opacity: 1; transform: none; }
-}
-
-.scroll-progress {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: var(--z-modal);
-  height: 2px;
-  background: transparent;
-  pointer-events: none;
-}
-
-.scroll-progress span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, var(--crimson-700), var(--lifeline));
-  transform-origin: 0 50%;
-  will-change: transform;
 }
 
 .counter {
@@ -1663,16 +1617,6 @@ textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lifeline-path__trace {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
-
-  .lifeline-path__node {
-    animation: none;
-    opacity: 1;
-  }
-
   .cell-field__cell {
     animation: none;
     transform: none;
@@ -1687,8 +1631,7 @@ textarea:focus {
     transition: none;
   }
 
-  .magnetic,
-  .page-transition {
+  .magnetic {
     animation: none;
     transform: none;
     transition: none;

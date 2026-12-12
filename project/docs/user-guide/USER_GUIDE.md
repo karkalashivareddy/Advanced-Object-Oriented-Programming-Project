@@ -1,5 +1,30 @@
 # LifeLink User Guide
 
+## Current-status addendum — 12 December 2026
+
+This guide's original workflow descriptions and test counts are dated 24–27
+November 2026. The current implementation is on branch
+`release/lifelink-readiness-2026-12`, based at HEAD
+`54bfd4123d42a6a0518bcd62e96765770eeb8f14`, with uncommitted working-tree
+changes. It uses Java 21 / Spring Boot 4.2.0, React 19 / TypeScript 5.9, and
+MongoDB as the active local Compose runtime; legacy JPA/PostgreSQL code remains
+in the repository.
+
+Current local evidence: backend Maven `verify` passed 177 tests with no failures,
+errors, or skips; frontend unit tests passed 59/59, with typecheck and production
+build passing; Playwright passed 50/50 across Chrome and Edge against a
+disposable seeded MongoDB-backed API. The MongoDB donor-to-delivery API
+integration test passed. The full business lifecycle was not run as a single
+browser journey. See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md)
+for the evidence and limitations. The local Lighthouse median is 70, below the
+documented target of 90; the working tree has no hosted CI run. This is not a
+production, clinical, or legal-readiness claim.
+
+The contract details and role instructions below are retained as the original
+guide. Because the linked API contract snapshot predates the current branch,
+verify operational endpoint details against current controllers and DTOs before
+using this guide as an API reference.
+
 Date: 24 November 2026
 Status: describes the implemented local-development application and its documented API. It is not a claim of a production deployment. All REST paths below are relative to `/api/v1` and follow [`../architecture/API_CONTRACTS.md`](../architecture/API_CONTRACTS.md); state names follow [`../architecture/DOMAIN_MODEL.md`](../architecture/DOMAIN_MODEL.md).
 
@@ -34,6 +59,15 @@ These credentials are used by the integration suite. The current development see
 4. `PLATFORM_ADMIN` may select any organization for reads but must still obey the domain state machines. The frontend's disabled controls are not an authorization mechanism; server method security is.
 
 Token details: access tokens carry a unique `jti` and `token_version`. Password change and any status change (lock, disable, re-enable) increment the persistent `users.token_version` (Flyway `V5`), so older access tokens stay revoked permanently. `POST /auth/logout` revokes the presented refresh token and denies only the presented bearer `jti` **in the process that handled the request** (`F-04`); this denylist is process-local and a multi-instance deployment needs a shared store. Refresh tokens rotate, and reuse of an old token revokes the token family. Failed logins lock the account after 5 failures for 15 minutes. Login/register/refresh 401 responses also count toward a single-node in-memory limit of 10 attempts per 60 seconds per IP + account + path; the next attempt returns `429 RATE_LIMITED`.
+
+**Mongo runtime correction — 12 December 2026:** The process-local revocation
+and in-memory rate-limit statements in the historical paragraph above describe
+the earlier runtime and are superseded for the active `mongodb` profile.
+MongoDB-backed access-token revocation and rate-limit stores are wired in that
+profile, so instances using the same database share those records. In-memory
+stores remain for other profiles and direct test constructors. This does not
+establish production suitability; deployment credentials, topology, retention,
+monitoring, and recovery still require environment-specific review.
 
 ---
 
