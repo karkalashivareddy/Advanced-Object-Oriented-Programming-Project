@@ -8,10 +8,9 @@ remain useful, but must not be read as current execution results.
 
 ## Current verification status — 12 December 2026
 
-Current local verification was run on branch `release/lifelink-readiness-2026-12`,
-based at HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14`, with uncommitted working
-tree changes. Maven was explicitly run with Temurin Java 21.0.13.1 and Maven
-3.9.11.
+Local verification was run with Temurin Java 21.0.13.1 and Maven 3.9.11. The
+verified source is now on `main` at `9aeef349b32aa0c4b2821a33444cc819e57d78f6`;
+hosted CI evidence is linked in the table below.
 
 | Gate | Current result |
 | --- | --- |
@@ -22,7 +21,7 @@ tree changes. Maven was explicitly run with Temurin Java 21.0.13.1 and Maven
 | MongoDB lifecycle integration | Donor-to-delivery API integration passed against a disposable replica set. This is API integration evidence, not a single full browser workflow. |
 | Containers and security | Source-built backend/frontend images and Trivy scans passed; see [`TEST_RESULTS.md`](TEST_RESULTS.md) for image IDs and scan details. |
 | Lighthouse | Three mobile landing runs scored 71, 68, and 70 (median 70); the 90 target is unmet. Lab INP was not reported. |
-| Hosted CI | No workflow run exists for the uncommitted working tree. The latest hosted checks are tied to an earlier commit. |
+| Hosted CI | LifeLink CI run [#22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689) passed all five jobs for `main` commit `9aeef349`. |
 
 These are local results, not a production deployment or clinical/legal review.
 The full dated evidence and remaining limitations are recorded in
@@ -30,8 +29,8 @@ The full dated evidence and remaining limitations are recorded in
 
 Status labels: **V** verified · **I** implemented but not runtime-verified ·
 **N** not implemented · **B** blocked by environment/scope. The final-tree
-frontend build and dependency audit passed; no CI run and
-**no production-readiness claim** is made. See
+frontend build and dependency audit passed; hosted CI run #22 passed for the
+verified commit, and **no production-readiness claim** is made. See
 [`../deployment/CI.md`](../deployment/CI.md) and
 [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 

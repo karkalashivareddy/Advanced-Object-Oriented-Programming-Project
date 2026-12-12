@@ -1,11 +1,12 @@
 # Known Limitations
 
 Current-state index: 12 December 2026. Historical dated findings below are
-preserved. The later **Current release verification follow-up** is authoritative
-when it supersedes earlier same-day reports of Docker, authentication, browser,
-test, or recovery failures. The working tree remains uncommitted on
-`release/lifelink-readiness-2026-12`; hosted CI for these changes has not run.
-**No production-readiness claim is made.**
+preserved. The verified source is on `main` at `9aeef349b32aa0c4b2821a33444cc819e57d78f6`;
+[GitHub Actions run #22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689)
+passed all five jobs. The **Current hosted CI update** at the end of this document
+supersedes earlier same-day statements that CI was pending. Lighthouse remains
+below its target, and external production gates remain open. **No
+production-readiness claim is made.**
 
 ## Current runtime corrections — 12 December 2026
 
@@ -256,3 +257,15 @@ Items describe residual limitations even where the related feature is Verified.
     are not current. See
     [`../proposal/PROJECT_PROPOSAL.md`](../proposal/PROJECT_PROPOSAL.md) and
     [`../audit/INITIAL_REPOSITORY_AUDIT.md`](../audit/INITIAL_REPOSITORY_AUDIT.md).
+
+## Current hosted CI update — 12 December 2026
+
+The preceding local verification notes accurately describe their point in
+time. Afterward, `main` commit `9aeef349b32aa0c4b2821a33444cc819e57d78f6`
+passed [LifeLink CI run #22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689):
+Java 21 backend tests, Node 24 frontend checks, MongoDB-backed Chromium
+verification, Trivy filesystem scan, and container image build/scan with SBOM
+publication. This closes the current-commit hosted-CI limitation recorded in
+older entries. It does not close the Lighthouse target, manual accessibility
+review, deployment-specific security/operations, privacy/legal, or clinical
+review limitations.

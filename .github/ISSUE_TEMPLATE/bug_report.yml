@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible LifeLink defect.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use synthetic data only. Do not include donor/patient details, credentials,
+        tokens, or security vulnerability details. See SECURITY.md for private reporting.
+  - type: input
+    id: revision
+    attributes:
+      label: Revision or environment
+      description: Commit SHA, browser, OS, and whether Docker Compose is used.
+      placeholder: main @ short-SHA; Chrome; Windows; Compose
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the role and route/API involved, using synthetic records.
+      placeholder: Numbered steps
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Redact personal data, credentials, authorization headers, and tokens.
+    validations:
+      required: false

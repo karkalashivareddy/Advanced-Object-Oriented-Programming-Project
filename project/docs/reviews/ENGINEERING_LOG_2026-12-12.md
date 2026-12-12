@@ -198,3 +198,15 @@ performed.
 - This confirms the CI-configured Maven verify lifecycle for the current
   working tree; hosted current-commit GitHub Actions remains unavailable until
   the user authorizes a push.
+
+## Main branch documentation and repository presentation — 12 December 2026
+
+- Verified `main` at `9aeef349b32aa0c4b2821a33444cc819e57d78f6` and checked
+  GitHub Actions run [#22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689):
+  all five jobs passed, including Java 21, frontend, MongoDB-backed Chromium,
+  Trivy filesystem, and image build/scan plus SBOM publication.
+- Updated the root README and current-state notes in user, API, deployment,
+  quality, and verification documentation. Historical reports are retained;
+  their former “CI pending” status is superseded by the hosted run.
+- No application source or database configuration was changed in this
+  documentation/presentation increment.

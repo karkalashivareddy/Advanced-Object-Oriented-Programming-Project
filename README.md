@@ -1,142 +1,138 @@
-![LifeLink animated project banner](project/docs/assets/lifelink-readme-banner.gif)
+<div align="center">
 
-# LifeLink — Advanced Object-Oriented Programming Project
+<img src="project/docs/assets/lifelink-readme-banner.gif" alt="LifeLink — blood donation coordination" width="100%" />
 
-**Java Spring Boot backend · React/TypeScript web client**
+# LifeLink
 
-[![Course](https://img.shields.io/badge/Course-Advanced%20Object--Oriented%20Programming-1F6FEB?style=for-the-badge)](#)
-[![Student](https://img.shields.io/badge/Student-Karkala%20Shiva%20Reddy-2EA043?style=for-the-badge)](#)
-[![Student ID](https://img.shields.io/badge/ID-2520030105-8957E5?style=for-the-badge)](#)
-[![Status](https://img.shields.io/badge/Status-Release%20readiness%20in%20progress-C2414B?style=for-the-badge)](#)
+### A coordinated path from donor to delivery.
+
+Blood donation coordination for donors, blood banks, and hospitals — with auditable workflows from screening through dispatch.
+
 [![LifeLink CI](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/workflows/lifelink-ci.yml/badge.svg?branch=main)](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/workflows/lifelink-ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![MongoDB 7](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)
 
-LifeLink coordinates donor profiles, donation screening, blood-unit inventory, hospital requests, allocation and reservation workflows, dispatch, notifications, audit records, and scoped analytics. The Java backend owns every business rule; the React client presents those verified workflows through a responsive web interface.
+[Explore the application](#product-tour) · [Run locally](#run-locally) · [Read the architecture](project/docs/architecture/SYSTEM_ARCHITECTURE.md) · [See current CI](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689)
 
-> This repository documents an implemented academic project and its local verification. It is not a production deployment.
+</div>
 
-| Section | Link |
-| :--- | :--- |
-| Student information | [Details](#student-information) |
-| Project overview | [Overview](#project-overview) |
-| Architecture | [Architecture](#architecture) |
-| AOOP concepts | [Concept mapping](#aoop-concepts-demonstrated) |
-| Run locally | [Getting started](#getting-started) |
-| Verification | [Evidence](#verification-evidence) |
-| Documentation | [Deliverables](#documentation-and-deliverables) |
-| Lab work | [Practical 4 README](LAB-WORK/PRACTICAL-4/README.md) |
+> LifeLink is an academic software project and local demonstration. Allocation suggestions are advisory; this application is not a clinically validated transfusion decision system or a production deployment.
 
----
+## The product
 
-## Student information
+LifeLink brings donor coordination and blood-bank operations into one role-scoped application. Its Java backend validates the domain workflow; the React client exposes operational views for donor, blood-bank, hospital, and platform-administration roles.
 
-| Field | Details |
-| :--- | :--- |
-| **Student name** | Karkala Shiva Reddy |
-| **Student ID** | 2520030105 |
-| **Subject** | Advanced Object-Oriented Programming |
-| **Project title** | LifeLink — Blood Bank Coordination Platform |
-| **Repository** | [Advanced-Object-Oriented-Programming-Project](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project) |
-| **Implementation status** | Academic/demo build; release readiness in progress |
-| **Last reviewed** | 12 December 2026 |
+**Operational lifecycle:** Donor → Appointment → Donation → Screening → Inventory → Emergency request → Allocation → Reservation → Dispatch → Delivery.
 
-The abstract submission form also lists additional team members and administrative fields. Those fields remain in the corrected abstract source; any roster discrepancy requires human confirmation and is not silently changed here.
+The platform includes donor profiles and consent, appointment and donation records, screening, expiring inventory, emergency requests, FEFO allocation suggestions, reservations, dispatch tracking, notifications, audit records, and scoped analytics. Every operational figure shown in the application comes from backend responses; illustrative landing artwork is not live supply data.
 
----
+## Product tour
 
-## Project overview
+Screenshots below were captured from the running application and are kept in [`project/docs/evidence/screenshots`](project/docs/evidence/screenshots/).
 
-The domain path is **donor → donation → inventory → request → allocation → reservation → dispatch → delivery**. Each transition is enforced in Java services and domain entities, not in the browser.
+<p align="center">
+  <img src="project/docs/evidence/screenshots/final_landing_desktop1440.png" alt="LifeLink public landing page on desktop" width="100%" />
+</p>
 
-The application is a modular Java monolith with a separate static web client:
+<p align="center"><em>Public experience · responsive product introduction</em></p>
 
-- **Java 21 / Spring Boot 4.2.0** owns entities, invariants, validation, transactions, authorization decisions, repository queries, and analytics calculations.
-- **React 19 / TypeScript 5.9 / Vite 7** provides forms, tables, charts, role-aware navigation, loading and empty states, and reduced-motion support.
-- **MongoDB 7 replica set** is the active Docker Compose runtime. Legacy JPA/PostgreSQL adapters and dependencies remain in source and are not yet removed.
-- **REST `/api/v1`** is the client/server contract. Authenticated **SockJS/STOMP over `/ws`** invalidates notification caches; the REST inbox remains authoritative.
+<table>
+  <tr>
+    <td width="50%"><img src="project/docs/evidence/screenshots/final_dashboard_desktop1440.png" alt="Role-aware operational dashboard" width="100%" /><br /><sub>Role-aware dashboard</sub></td>
+    <td width="50%"><img src="project/docs/evidence/screenshots/final_inventory_desktop1440.png" alt="Blood inventory management view" width="100%" /><br /><sub>Inventory and expiry management</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="project/docs/evidence/screenshots/final_requests_desktop1440.png" alt="Emergency request management view" width="100%" /><br /><sub>Emergency requests</sub></td>
+    <td width="50%"><img src="project/docs/evidence/screenshots/final_dispatch_desktop1440.png" alt="Dispatch tracking view" width="100%" /><br /><sub>Dispatch tracking</sub></td>
+  </tr>
+</table>
 
-Java is the primary implementation language for the AOOP assessment. React/TypeScript is retained by project decision for the web interface; the application is not described as Java-only or Vaadin-based.
-
----
+More desktop, tablet, mobile, reduced-motion, and role-specific captures are available in the [screenshot evidence gallery](project/docs/evidence/screenshots/).
 
 ## Architecture
 
-| Area | Selection |
-| :--- | :--- |
-| Backend language | Java 21 |
-| Backend framework | Spring Boot 4.2.0 — Web MVC, Security, Data MongoDB, Validation, WebSocket/STOMP, Actuator, springdoc OpenAPI |
-| Frontend | React 19, TypeScript 5.9, Vite 7.3, React Router 7, TanStack Query 5, Recharts 3, SockJS + STOMP.js, lucide-react, self-hosted Fraunces/Geist/Geist Mono variable fonts |
-| Active database | MongoDB 7 `rs0` replica set via Docker Compose; local Compass port `27019` |
-| Legacy persistence | JPA/PostgreSQL adapters and Flyway files remain for migration compatibility; MongoDB is used by the Compose backend |
-| Build | Maven Wrapper 3.9.11 (`project/backend`), npm (`project/frontend`) |
-| Tests | JUnit 5, Mockito, Spring Boot Test, Testcontainers, Vitest, Playwright |
-| Local runtime | Docker Compose: authenticated MongoDB replica set, Spring Boot backend, nginx-served SPA |
+LifeLink is a modular monolith with a separately built single-page web client. MongoDB is the active Docker Compose runtime. Legacy JPA/PostgreSQL code remains in the repository for migration/test compatibility and is not the Compose backend's operational database.
 
-```text
-Advanced-Object-Oriented-Programming-Project/
-├── README.md                         # This overview
-├── LAB-WORK/                         # Course lab work, including Practical 4
-│   └── PRACTICAL-4/README.md         # Practical 4 evidence and case studies
-└── project/
-    ├── backend/                      # Java 21 / Spring Boot Maven application
-    │   └── src/main/java/com/lifelink/
-    ├── frontend/                     # React/TypeScript Vite SPA
-    │   ├── src/
-    │   ├── e2e/
-    │   ├── scripts/
-    │   └── docs/
-    ├── docker/                       # Local Compose stack
-    └── docs/                         # Architecture, academic mapping, evidence, reviews
+```mermaid
+flowchart LR
+    D[Donor] --> UI[React 19 / TypeScript SPA]
+    B[Blood bank] --> UI
+    H[Hospital] --> UI
+    A[Platform admin] --> UI
+    UI -->|REST /api/v1| API[Spring Boot 4.2 / Java 21]
+    UI <-->|Authenticated notifications| WS[WebSocket / SockJS / STOMP]
+    API --> S[Domain services and authorization]
+    S --> M[(MongoDB 7 replica set)]
+    S --> O[Transactional outbox and audit]
+    O --> N[Notification delivery]
 ```
 
----
+| Layer | Technology and responsibility |
+| --- | --- |
+| Backend | Java 21, Spring Boot 4.2.0, Spring Security, REST, validation, Actuator, WebSocket/STOMP |
+| Web client | React 19, TypeScript 5.9, Vite 7, React Router, TanStack Query, Recharts |
+| Active local persistence | MongoDB 7 replica set; domain services enforce state changes and tenant scope |
+| Quality | JUnit 5, Mockito, Testcontainers, Vitest, Playwright, axe, Trivy |
+| Packaging | Maven Wrapper, npm lockfile, Docker multi-stage images, Nginx, GitHub Actions, CycloneDX SBOMs |
 
-## AOOP concepts demonstrated
+### Role and data boundaries
 
-| Concept | Where it appears |
-| :--- | :--- |
-| Encapsulation | `BloodUnit`, `EmergencyRequest`, `Reservation`, `Dispatch` expose guarded transition methods |
-| Inheritance | Domain aggregates share `BaseEntity`; `LifeLinkException` heads the typed exception hierarchy |
-| Polymorphism | Interchangeable `AllocationStrategy` and `CompatibilitySpecification` implementations |
-| Abstraction / interfaces | Repositories, strategies, notification channels, and DTO records |
-| Exception handling | `GlobalExceptionHandler` maps typed exceptions to stable API error codes |
-| Collections and generics | `List<BloodUnit>`, `Set<Long>`, `Page<T>`, `Specification<T>`, typed API envelopes |
-| Design patterns | Repository, Strategy, Specification, DTO, Transactional Outbox, Idempotency Key |
-| Separation of concerns | Controllers, services, domain entities, repositories, security configuration, DTOs |
+| Role | Typical scope |
+| --- | --- |
+| Donor | Own profile, consent, appointments, and donation history |
+| Blood-bank administrator / inventory manager | Authorized organization's donors, screening, and stock operations |
+| Hospital administrator / medical staff | Authorized organization's requests, allocations, reservations, and dispatch workflow |
+| Platform administrator | Platform-level administration and audit capabilities |
 
-Class-by-class evidence is in [AOOP concept mapping](project/docs/academic/AOOP_CONCEPT_MAPPING.md).
+The backend makes authorization decisions for every sensitive operation. Frontend visibility is not a security boundary. Nearby donor discovery is consent-based and returns bounded information. See the [security and privacy notes](project/docs/quality/KNOWN_LIMITATIONS.md) for the scope and limitations of the current implementation.
 
----
+## Verification snapshot
 
-## Getting started
+The latest verified source commit on `main` is [`9aeef34`](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/commit/9aeef349b32aa0c4b2821a33444cc819e57d78f6). Its [GitHub Actions run #22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689) completed successfully on 12 December 2026.
+
+| Gate | Evidence |
+| --- | --- |
+| Backend | Java 21 Maven verification: 177 tests, 0 failures, 0 errors, 0 skipped; Testcontainers integrations included |
+| Frontend | 59/59 Vitest tests across 14 files; typecheck and production build passed |
+| Browser | CI MongoDB-backed Chromium verification passed; separate local Playwright run passed 50/50 across Chrome and Edge |
+| Accessibility | 92 automated axe scans across authenticated role/route combinations reported zero WCAG A/AA violations; public routes also scanned. Manual assistive-technology review remains outstanding. |
+| Database recovery | Isolated restore recovered 24 collections, 185 documents, and 67 indexes; restored login, inventory, analytics, tenant-scope, and appointment checks passed |
+| Containers/security | Source-built backend and frontend image CI jobs and Trivy scans passed; CycloneDX SBOM artifacts were published |
+| Performance | Three mobile Lighthouse runs scored 71, 68, and 70 (median 70). The 90-point target is unmet; LCP was 0.94–1.64 s, CLS 0, and INP was not reported in this lab run. |
+
+This evidence supports an **academic/demo build with the listed limitations**, not staging or production readiness. Production infrastructure, deployment-specific TLS/secrets/monitoring, independent privacy/legal and clinical review, and performance improvement remain outstanding. The complete dated commands and boundaries are in [test results](project/docs/quality/TEST_RESULTS.md) and [known limitations](project/docs/quality/KNOWN_LIMITATIONS.md).
+
+## Run locally
 
 ### Prerequisites
 
-- JDK 21 — the Maven Wrapper downloads Maven 3.9.11
-- Node.js 24 and npm 11
-- Docker Desktop / Docker Compose for the MongoDB-backed stack
-- PowerShell on Windows, or an equivalent shell
+- JDK 21
+- Node.js 24 and npm
+- Docker Desktop with Docker Compose
+- PowerShell on Windows, or a compatible shell
 
-### Run the complete local stack
+### Start the Compose stack
 
 ```powershell
 Copy-Item project/docker/.env.example project/docker/.env
-# Edit project/docker/.env: set unique MongoDB passwords and a random JWT_SECRET.
+# Edit project/docker/.env and set unique database passwords and a strong random JWT_SECRET.
 docker compose --env-file project/docker/.env -f project/docker/docker-compose.yml up -d --build
 ```
 
-| Service | URL |
-| :--- | :--- |
-| SPA | `http://127.0.0.1:15173` |
-| Backend health | `http://127.0.0.1:18080/actuator/health` |
-| MongoDB Compass | `mongodb://lifelink_admin:<MONGO_ROOT_PASSWORD>@127.0.0.1:27019/lifelink?authSource=admin&directConnection=true` |
+| Service | Local address |
+| --- | --- |
+| Web application | http://127.0.0.1:15173 |
+| Backend health | http://127.0.0.1:18080/actuator/health |
+| OpenAPI UI | http://127.0.0.1:18080/swagger-ui.html |
 
-The backend and browser use the synthetic MongoDB seed data. Demo credentials are development fixtures only; see the [user guide](project/docs/user-guide/USER_GUIDE.md). Do not enable them outside a local or demo profile.
+The local/demo profile can seed synthetic users. Refer to the [user guide](project/docs/user-guide/USER_GUIDE.md) for demo access and role workflows. Never reuse demo credentials or synthetic data settings in a deployment with real personal data.
 
-### Checks
+### Run checks without Docker
 
 ```powershell
 cd project/backend
-.\mvnw.cmd test
+./mvnw.cmd -B -ntp verify
 ```
 
 ```powershell
@@ -148,72 +144,26 @@ npm run build
 npm audit --audit-level=high
 ```
 
-With the Compose backend available:
+MongoDB/Testcontainers integration and browser tests require a working Docker daemon. See the [CI guide](project/docs/deployment/CI.md) for pipeline behavior and reports.
 
-```powershell
-cd project/frontend
-$env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:18080'
-npm run test:e2e
-```
+## Documentation
 
----
+| Topic | Guide |
+| --- | --- |
+| System and domain architecture | [System architecture](project/docs/architecture/SYSTEM_ARCHITECTURE.md) · [Domain model](project/docs/architecture/DOMAIN_MODEL.md) · [UML/workflows](project/docs/architecture/UML.md) |
+| API behavior | [API contracts](project/docs/architecture/API_CONTRACTS.md) · [Swagger UI when running locally](http://127.0.0.1:18080/swagger-ui.html) |
+| Development and deployment | [Deployment guide](project/docs/deployment/DEPLOYMENT_GUIDE.md) · [CI guide](project/docs/deployment/CI.md) |
+| Quality and risk | [Test results](project/docs/quality/TEST_RESULTS.md) · [Test strategy](project/docs/quality/TEST_STRATEGY.md) · [Known limitations](project/docs/quality/KNOWN_LIMITATIONS.md) |
+| Operations | [Backup and restore](project/docs/deployment/MONGODB_BACKUP_RESTORE.md) · [Engineering log](project/docs/reviews/ENGINEERING_LOG_2026-12-12.md) |
+| Repository guidance | [Contributing](CONTRIBUTING.md) · [Security reporting](SECURITY.md) |
+| Academic deliverables | [AOOP concept mapping](project/docs/academic/AOOP_CONCEPT_MAPPING.md) · [Practical 4](LAB-WORK/PRACTICAL-4/README.md) |
 
-## Verification evidence
+## Project and reuse
 
-| Gate | Recorded result |
-| :--- | :--- |
-| Backend | Java 21 Maven `verify`: 177 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS` (12 Dec 2026). MongoDB and PostgreSQL Testcontainers-backed tests ran. |
-| Frontend | Vitest: 59/59 across 14 files; TypeScript check and production build passed. Largest emitted chunk remains `AnalyticsBarChart` at 426.34 kB raw / 122.88 kB gzip. |
-| Browser E2E | 50/50 Playwright tests passed across Chrome and Edge on a disposable seeded MongoDB backend. A separate release-image browser journey passed registration, dashboard, reload/refresh, logout, and login. |
-| Accessibility | 92/92 axe WCAG A/AA scans passed across 46 authenticated role/route combinations in Chrome and Edge; public landing, login, and registration scans also passed. Automated scans do not certify WCAG conformance or replace manual assistive-technology review. |
-| MongoDB workflow and recovery | Donor-to-delivery API integration passed against disposable MongoDB. Backup restoration recovered 24 collections, 185 documents, and 67 indexes; restored login, inventory, analytics, organization scope, and donor appointment checks passed. |
-| Docker and security | Backend and frontend images built from source; local LifeLink app containers run those images and are healthy. Trivy 0.77.0 found zero vulnerabilities in both images; the repository filesystem scan found zero vulnerabilities, misconfigurations, or secrets (`.freebuff` excluded). MongoDB and its existing volumes were preserved. |
-| Performance | Lighthouse 13.8.0 mobile landing runs scored 71, 68, and 70 (median 70); LCP 0.94–1.64 s; CLS 0; TBT 1.94–4.02 s. The 90-point performance target is unmet; INP was not reported in this lab run. |
-| Hosted CI | No GitHub Actions run exists for the current uncommitted working tree. The latest remote checks apply to an older commit; do not treat them as current-branch verification. |
+Prepared by **Karkala Shiva Reddy** for Advanced Object-Oriented Programming. The academic materials in `LAB-WORK/` are preserved alongside the application. See the [project abstract](project/docs/abstract/LifeLink_Project_Abstract.pdf) and [AOOP mapping](project/docs/academic/AOOP_CONCEPT_MAPPING.md) for course context.
 
-This is a verified local academic/demo build, not a production deployment. Release readiness remains open: the Lighthouse target is unmet, hosted CI has not run on the current changes, and production infrastructure, privacy/legal review, and clinical review require independent external work. MongoDB is the active Compose runtime; legacy JPA/PostgreSQL support remains in the codebase and is still documented as a supported legacy/test profile. No production, clinical, or legal-compliance claim is made.
-
-Full commands, dated evidence, and limitations are in the [test results](project/docs/quality/TEST_RESULTS.md), the [release-readiness audit](project/docs/reviews/RELEASE_READINESS_AUDIT_2026-12-11.md), and the [CI guide](project/docs/deployment/CI.md).
+**License:** No `LICENSE` file is currently present. The repository owner has not selected reuse terms; do not assume permission to redistribute or use this code. Third-party dependencies remain subject to their own licenses.
 
 ---
 
-## Documentation and deliverables
-
-- [Corrected abstract PDF](project/docs/abstract/LifeLink_Project_Abstract.pdf)
-- [Editable abstract source](project/docs/abstract/LifeLink_Project_Abstract.docx)
-- [Abstract validation evidence](project/docs/evidence/ABSTRACT_PDF_VALIDATION.json)
-- [Project proposal](project/docs/proposal/PROJECT_PROPOSAL.md)
-- [System architecture](project/docs/architecture/SYSTEM_ARCHITECTURE.md)
-- [API contracts](project/docs/architecture/API_CONTRACTS.md)
-- [Domain model](project/docs/architecture/DOMAIN_MODEL.md)
-- [UML and workflows](project/docs/architecture/UML.md)
-- [AOOP concept mapping](project/docs/academic/AOOP_CONCEPT_MAPPING.md)
-- [User guide](project/docs/user-guide/USER_GUIDE.md)
-- [Deployment guide](project/docs/deployment/DEPLOYMENT_GUIDE.md)
-- [Test results](project/docs/quality/TEST_RESULTS.md)
-- [Release-readiness audit](project/docs/reviews/RELEASE_READINESS_AUDIT_2026-12-11.md)
-- [CI workflow guide](project/docs/deployment/CI.md)
-- [Known limitations](project/docs/quality/KNOWN_LIMITATIONS.md)
-- [Product and engineering research](project/docs/reviews/LIFELINK_PRODUCT_AND_ENGINEERING_RESEARCH.md)
-- [Full repository audit](project/docs/reviews/LIFELINK_FULL_REPOSITORY_AUDIT.md)
-- [AOOP implementation map](project/docs/reviews/AOOP_IMPLEMENTATION_MAP.md)
-- [Browser evidence](project/docs/evidence/)
-- [Lab work — Practical 4](LAB-WORK/PRACTICAL-4/README.md)
-
----
-
-## Academic integrity
-
-This repository contains original academic work prepared for the Advanced Object-Oriented Programming course. Course reference material under `LAB-WORK/` is preserved separately from the LifeLink application. External libraries and frameworks are used under their published licences. Demo credentials are local development fixtures and must not be used in production.
-
-The animated banners in this README and the lab-work README are original local artwork generated by [`project/frontend/scripts/build-readme-assets.mjs`](project/frontend/scripts/build-readme-assets.mjs). They contain no third-party photography or invented claims.
-
----
-
-## Author
-
-**Karkala Shiva Reddy**
-
-Student ID: **2520030105**
-
-GitHub: [@karkalashivareddy](https://github.com/karkalashivareddy)
+<div align="center"><sub>LifeLink · Blood bank coordination · Verified evidence is linked above; limitations are stated explicitly.</sub></div>

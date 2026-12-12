@@ -1,11 +1,10 @@
 # LifeLink API Contracts (v1)
 
-> **Current-status note — 12 December 2026:** The implementation now runs Java 21 / Spring Boot 4.2.0 on branch `release/lifelink-readiness-2026-12`, based at HEAD `54bfd4123d42a6a0518bcd62e96765770eeb8f14`; the working-tree changes remain uncommitted. MongoDB is the active Compose runtime. Most endpoint entries below were captured on 24 November 2026 against an earlier revision. This update reconciles the emergency-request, reservation, and dispatch list endpoints to the current controllers and DTOs; verify other contract details against the current controller and DTO before relying on them.
+> **Current-status note — 12 December 2026:** The verified source is on `main` at `9aeef349b32aa0c4b2821a33444cc819e57d78f6`; GitHub Actions run [#22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689) passed. Java 21 / Spring Boot 4.2.0 and MongoDB remain the active local Compose stack. Most endpoint entries below were captured on 24 November 2026 against an earlier revision. This update reconciles the emergency-request, reservation, and dispatch list endpoints to the current controllers and DTOs; verify other contract details against the current controller and DTO before relying on them.
 
 **Implementation status (24 November 2026):** this contract describes the running
 Spring Boot 3.5.16 backend on `feature/lifelink-bloodstream-experience`, based on HEAD
-`59401d45e511183ede59e7d55073f07e2cf5eacd`. Current changes are uncommitted; nothing was
-pushed. Historical Phase 2 records from `feature/lifelink-enterprise-platform` and baseline
+`59401d45e511183ede59e7d55073f07e2cf5eacd`. This paragraph is a historical implementation snapshot; the current source status is recorded above. Historical Phase 2 records from `feature/lifelink-enterprise-platform` and baseline
 HEAD `195e88a` are preserved elsewhere and are not current. Paths, DTO fields, enum values,
 headers, and error codes below are taken from controllers, DTOs, entities, migrations
 `V1`–`V5`, and security configuration in `project/backend/`. Where older documents disagree,

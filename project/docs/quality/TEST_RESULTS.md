@@ -426,7 +426,7 @@ container recreation, or database-volume operation was performed.
 | Release image-to-image smoke | On an isolated temporary network, the release frontend proxied `GET /api/v1/auth/me` to the release backend; it returned the expected HTTP 401 `AUTHENTICATION_REQUIRED` without credentials. CSP was also present on the proxied API response. MongoDB, backend, and frontend used no volumes and were stopped/auto-removed with the temporary network. Docker's predefined network pools were exhausted, so the isolated test used explicit subnet `10.253.88.0/24`; the temporary network was removed. |
 | Lighthouse mobile landing | Lighthouse 13.8.0, production preview, mobile simulated throttling, 3 sequential runs: performance 71/68/70 (median 70); LCP 1328/944/1640 ms; FCP 1328/944/1640 ms; TBT 2256/4023/1939 ms; CLS 0/0/0; accessibility 98/98/98. INP was not reported for this static lab run. The 90 score target and TBT remain unmet. Traces and raw JSON are in ignored `.freebuff/lighthouse-mobile-{1,2,3}*`. The largest long task was 2177 ms and unattributable; script evaluation totaled about 488 ms, with top attributed tasks in React (224 ms) and the app bundle (215 ms). The lazy analytics chart was not loaded on landing, so no speculative chart rewrite was made. |
 | Container recreation | The running `:dev` frontend/backend and database were not replaced. Only a temporary frontend release-image smoke container was started on the existing Compose network, verified, stopped, and auto-removed. |
-| GitHub CI | Not run on this uncommitted working tree. No push or merge was performed. |
+| GitHub CI at local snapshot | The local run had not yet been pushed when this row was written. Superseded by the current hosted CI update at the end of this document. |
 
 ## Final local stabilization addendum — 12 December 2026
 
@@ -488,6 +488,18 @@ configuration already supplies the frontend origins. Supplying the equivalent
 origin to the isolated test backend made the journey pass; no application
 source change was needed. The 403 was a test-environment configuration error,
 not a verified product defect.
+
+## Hosted CI verification — 12 December 2026
+
+The verified source was pushed to `main` at
+`9aeef349b32aa0c4b2821a33444cc819e57d78f6`. [LifeLink CI run #22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689)
+completed successfully with five of five jobs passing: Java 21 backend tests,
+Node 24 frontend checks, MongoDB-backed Chromium browser verification, Trivy
+filesystem scanning, and container image build/scan with CycloneDX SBOM
+publication. Reports and SBOMs were published as workflow artifacts. This
+supersedes the earlier local-snapshot statement that hosted CI had not run; it
+does not change the Lighthouse, manual accessibility, deployment, privacy,
+legal, or clinical limitations recorded above.
 
 The full Playwright suite was also rerun against a separate disposable,
 seeded MongoDB-backed backend with the frontend development server proxying to

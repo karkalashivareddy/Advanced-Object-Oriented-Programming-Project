@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a scoped product or engineering improvement.
+title: "[Idea]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        LifeLink is an academic project; suggestions are not a commitment to implement.
+        Do not propose unreviewed clinical decision rules or include real personal data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who encounters this problem and in which workflow?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the behavior and how it could be verified.
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Constraints or safety considerations
+      description: Note privacy, authorization, accessibility, or clinical boundaries.
+    validations:
+      required: false

@@ -2,23 +2,22 @@
 
 ## Current-status addendum — 12 December 2026
 
-This guide's original workflow descriptions and test counts are dated 24–27
-November 2026. The current implementation is on branch
-`release/lifelink-readiness-2026-12`, based at HEAD
-`54bfd4123d42a6a0518bcd62e96765770eeb8f14`, with uncommitted working-tree
-changes. It uses Java 21 / Spring Boot 4.2.0, React 19 / TypeScript 5.9, and
-MongoDB as the active local Compose runtime; legacy JPA/PostgreSQL code remains
-in the repository.
+The original workflow descriptions are retained as a user guide; historical
+counts and dated observations should be read with the current evidence below.
+The verified source is on `main` at `9aeef349b32aa0c4b2821a33444cc819e57d78f6`
+and uses Java 21 / Spring Boot 4.2.0, React 19 / TypeScript 5.9, and MongoDB as
+the active local Compose runtime. Legacy JPA/PostgreSQL code remains in the
+repository.
 
-Current local evidence: backend Maven `verify` passed 177 tests with no failures,
-errors, or skips; frontend unit tests passed 59/59, with typecheck and production
-build passing; Playwright passed 50/50 across Chrome and Edge against a
-disposable seeded MongoDB-backed API. The MongoDB donor-to-delivery API
-integration test passed. The full business lifecycle was not run as a single
-browser journey. See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md)
-for the evidence and limitations. The local Lighthouse median is 70, below the
-documented target of 90; the working tree has no hosted CI run. This is not a
-production, clinical, or legal-readiness claim.
+GitHub Actions run [#22](https://github.com/karkalashivareddy/Advanced-Object-Oriented-Programming-Project/actions/runs/48979539689)
+passed all five jobs for this commit: Java 21 backend verification, frontend
+checks, MongoDB-backed Chromium verification, Trivy filesystem scan, and image
+build/scan with SBOM publication. Local evidence also records 177 backend tests,
+59 frontend tests, 50/50 Playwright runs across Chrome and Edge, and a MongoDB
+restore drill. The full business lifecycle was not run as one browser journey.
+See [`../quality/TEST_RESULTS.md`](../quality/TEST_RESULTS.md) for scope and
+limitations. The Lighthouse mobile median is 70 against the target of 90. This
+is not a production, clinical, or legal-readiness claim.
 
 The contract details and role instructions below are retained as the original
 guide. Because the linked API contract snapshot predates the current branch,
@@ -131,7 +130,7 @@ The following sequences are implemented. A 24 November local run recorded backen
 ## 5. Known limits
 
 - WebSocket delivery is implemented behind authenticated STOMP. A standalone SockJS/STOMP smoke recorded `CONNECTED` and `MESSAGE` through the Compose nginx proxy, and the SPA now has an authenticated browser bridge recorded in [`../evidence/BROWSER_STOMP_RESULT.json`](../evidence/BROWSER_STOMP_RESULT.json). The REST inbox remains the authoritative fallback; no client-to-server SEND workflow is supported.
-- Rate limiting and the logout `jti` denylist are in-memory (`F-04`); a multi-instance deployment would need shared stores. Persistent `token_version` revocation is database-backed.
-- No MFA, no breach-password check, no audit retention/tamper-evidence, and no production TLS/secrets configuration are provided in this local stack. CI is documented as a deployment step only and has not run.
+- In the active MongoDB profile, authentication/discovery rate limits use MongoDB-backed shared state and access-token logout revocations use the MongoDB revocation store; non-Mongo profiles and direct test constructors retain in-memory implementations. Multi-instance production suitability still depends on deployment-specific MongoDB availability, credentials, indexes, monitoring, and recovery. Persistent `token_version` revocation is database-backed.
+- No MFA, no breach-password check, no audit retention/tamper-evidence, and no production TLS/secrets configuration are provided in this local stack. GitHub Actions run #22 passed for commit `9aeef349`; it verifies repository CI gates, not a deployed production environment.
 - Playwright E2E specs under `project/frontend/e2e` passed 18 tests on Chrome and Edge with retries 0 (`app.spec.ts` 5 cases and `landing.spec.ts` 4 cases per browser)
   ([`../evidence/PLAYWRIGHT_RESULTS.json`](../evidence/PLAYWRIGHT_RESULTS.json)). See [`../quality/KNOWN_LIMITATIONS.md`](../quality/KNOWN_LIMITATIONS.md) for the full limitation list.
